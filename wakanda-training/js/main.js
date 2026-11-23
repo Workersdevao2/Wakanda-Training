@@ -1251,6 +1251,7 @@ async function initCatalogAndShop() {
   applyHomeModalities(catalog.sections);
   applyCoaches(catalog.sections);
   applyResultados(catalog.sections);
+  applyHomeEvent(catalog.sections);
 }
 
 /** Render home modalities from catalog.sections.home_modalities; else keep static HTML. */
@@ -1363,6 +1364,79 @@ function applyResultados(sections) {
   dynamic.hidden = false;
   staticEl.hidden = true;
 }
+
+/**
+ * Featured homepage event card from catalog.sections.home_event.
+ * Hidden when missing, incomplete, or empty image/title.
+ * Supports PT/EN text fields; re-renders on wakanda:lang.
+ */
+function applyHomeEvent(sections) {
+  const sectionEl = document.getElementById('home-event-section');
+  const cardEl = document.getElementById('home-event-dynamic');
+  if (!sectionEl || !cardEl) return;
+
+  const ev = sections && sections.home_event && typeof sections.home_event === 'object'
+    ? sections.home_event
+    : null;
+
+  const lang = (window.WakandaI18n && window.WakandaI18n.getLang()) || 'pt';
+  const pick = (field) => {
+    if (!ev || !field) return '';
+    const v = ev[field];
+    if (v == null) return '';
+    if (typeof v === 'string') return v;
+    if (typeof v === 'object') return (v[lang] || v.pt || v.en || '').trim();
+    return '';
+  };
+
+  const image = (ev && typeof ev.image === 'string' ? ev.image : '').trim();
+  const title = pick('title');
+  const badge = pick('badge');
+  const meta = pick('meta');
+  const body = pick('body');
+  const ctaLabel = pick('ctaLabel') || (lang === 'en' ? 'View event' : 'Ver evento');
+  let href = (ev && typeof ev.href === 'string' ? ev.href : '').trim();
+  if (!href) href = 'https://attituderunclub.com/eventos';
+
+  if (!image || !title) {
+    sectionEl.hidden = true;
+    cardEl.innerHTML = '';
+    return;
+  }
+
+  const safeImg = image.replace(/"/g, '');
+  const safeTitle = title.replace(/</g, '&lt;');
+  const safeBadge = badge.replace(/</g, '&lt;');
+  const safeMeta = meta.replace(/</g, '&lt;');
+  const safeBody = body.replace(/</g, '&lt;');
+  const safeCta = ctaLabel.replace(/</g, '&lt;');
+  const safeHref = href.replace(/"/g, '');
+
+  cardEl.innerHTML =
+    '<div class="home-event-media">' +
+      '<img src="' + safeImg + '" alt="' + safeTitle + '" loading="lazy" decoding="async" />' +
+    '</div>' +
+    '<div class="home-event-copy">' +
+      (safeBadge ? '<span class="hero-tag">' + safeBadge + '</span>' : '') +
+      '<h2>' + safeTitle + '</h2>' +
+      (safeMeta ? '<p class="home-event-meta">' + safeMeta + '</p>' : '') +
+      (safeBody ? '<p class="home-event-body">' + safeBody + '</p>' : '') +
+      '<div class="home-event-actions">' +
+        '<a href="' + safeHref + '" class="btn btn-solid" target="_blank" rel="noopener noreferrer">' +
+          safeCta +
+        '</a>' +
+      '</div>' +
+    '</div>';
+
+  sectionEl.hidden = false;
+}
+
+// Re-render featured event when language toggles
+document.addEventListener('wakanda:lang', () => {
+  if (window.WT_CATALOG && window.WT_CATALOG.sections) {
+    applyHomeEvent(window.WT_CATALOG.sections);
+  }
+});
 
 function applySiteImages(images) {
   if (!images || typeof images !== 'object') return;

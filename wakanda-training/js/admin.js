@@ -94,10 +94,11 @@
   let siteImages = {};
   let mediaLibrary = [];
   let heroSlides = []; // [{ type:'photo', url, publicId?, alt? }]
-  let sections = { home_modalities: [], coaches: [], resultados: [] }; // Phase 3
+  let sections = { home_modalities: [], coaches: [], resultados: [], home_event: null }; // Phase 3 + featured event
   let pickingModIndex = null; // media pick target for modality image
   let pickingCoachIndex = null;
   let pickingResIndex = null;
+  let pickingHomeEvent = false; // media pick target for homepage featured event
   let editingId = null;
   let pickingSlot = null; // when choosing media for a site slot
   let submissions = [];
@@ -711,6 +712,14 @@
           }
           pickingResIndex = null;
           switchPanel('sections');
+        } else if (pickingHomeEvent) {
+          const ev = ensureHomeEvent();
+          ev.image = url;
+          if (item.publicId) ev.publicId = item.publicId;
+          pickingHomeEvent = false;
+          renderHomeEventEditor();
+          toast('Imagem do evento actualizada', 'success');
+          switchPanel('sections');
         } else if (pickingSlot) {
           siteImages[pickingSlot] = url;
           pickingSlot = null;
@@ -776,6 +785,11 @@
         n++;
       }
     });
+    if (sections.home_event && sections.home_event.image === url) {
+      sections.home_event.image = '';
+      sections.home_event.publicId = '';
+      n++;
+    }
     return n;
   }
 
@@ -990,12 +1004,49 @@
   // ---------- Sections: home_modalities + coaches + resultados ----------
   function ensureSectionsRoot() {
     if (!sections || typeof sections !== 'object') {
-      sections = { home_modalities: [], coaches: [], resultados: [] };
+      sections = { home_modalities: [], coaches: [], resultados: [], home_event: null };
     }
     if (!Array.isArray(sections.home_modalities)) sections.home_modalities = [];
     if (!Array.isArray(sections.coaches)) sections.coaches = [];
     if (!Array.isArray(sections.resultados)) sections.resultados = [];
+    if (sections.home_event !== null && typeof sections.home_event !== 'object') {
+      sections.home_event = null;
+    }
     return sections;
+  }
+
+  function ensureHomeEvent() {
+    const root = ensureSectionsRoot();
+    if (!root.home_event || typeof root.home_event !== 'object') {
+      root.home_event = {
+        image: '',
+        publicId: '',
+        badge: { pt: '', en: '' },
+        title: { pt: '', en: '' },
+        meta: { pt: '', en: '' },
+        body: { pt: '', en: '' },
+        ctaLabel: { pt: 'Ver evento', en: 'View event' },
+        href: 'https://attituderunclub.com/eventos'
+      };
+    } else {
+      // Normalize legacy string fields → {pt,en}
+      ['badge', 'title', 'meta', 'body', 'ctaLabel'].forEach((k) => {
+        const v = root.home_event[k];
+        if (typeof v === 'string') {
+          root.home_event[k] = { pt: v, en: v };
+        } else if (!v || typeof v !== 'object') {
+          root.home_event[k] = { pt: '', en: '' };
+        } else {
+          if (typeof v.pt !== 'string') v.pt = '';
+          if (typeof v.en !== 'string') v.en = '';
+        }
+      });
+      if (typeof root.home_event.image !== 'string') root.home_event.image = '';
+      if (typeof root.home_event.href !== 'string') {
+        root.home_event.href = 'https://attituderunclub.com/eventos';
+      }
+    }
+    return root.home_event;
   }
 
   function ensureMods() {
@@ -1139,6 +1190,7 @@
         pickingModIndex = +btn.dataset.modImgLib;
         pickingCoachIndex = null;
         pickingResIndex = null;
+        pickingHomeEvent = false;
         switchPanel('media');
         toast('Escolhe uma imagem da biblioteca (botão Usar)');
       });
@@ -1245,6 +1297,7 @@
         pickingCoachIndex = +btn.dataset.coachImgLib;
         pickingModIndex = null;
         pickingResIndex = null;
+        pickingHomeEvent = false;
         switchPanel('media');
         toast('Escolhe uma imagem da biblioteca (botão Usar)');
       });
@@ -1344,9 +1397,152 @@
         pickingResIndex = +btn.dataset.resImgLib;
         pickingModIndex = null;
         pickingCoachIndex = null;
+        pickingHomeEvent = false;
         switchPanel('media');
         toast('Escolhe uma imagem da biblioteca (botão Usar)');
       });
+    });
+  }
+
+  function renderHomeEventEditor() {
+    const wrap = $('#home-event-editor');
+    if (!wrap) return;
+
+    const hasData = sections && sections.home_event && typeof sections.home_event === 'object';
+    const ev = hasData ? ensureHomeEvent() : null;
+
+    if (!ev) {
+      wrap.innerHTML = `
+        <p class="text-muted" style="margin-bottom:0.75rem;">Nenhum evento configurado. O cartão fica oculto na homepage.</p>
+        <button type="button" class="btn btn-solid btn-sm" id="btn-home-event-create">Criar evento em destaque</button>
+      `;
+      $('#btn-home-event-create')?.addEventListener('click', () => {
+        ensureHomeEvent();
+        // Sensible Bic Color Festival defaults (staff can edit)
+        const e = sections.home_event;
+        e.badge = { pt: 'EVENTO', en: 'EVENT' };
+        e.title = { pt: 'BIC COLOR FESTIVAL', en: 'BIC COLOR FESTIVAL' };
+        e.meta = { pt: 'SÁB 21 NOV 2026 · TALATONA', en: 'SAT 21 NOV 2026 · TALATONA' };
+        e.body = {
+          pt: 'Color Run, feira, kids e sunset com a tribo. Obrigado a todos os que pintaram Talatona de atitude.',
+          en: 'Color Run, fair, kids and sunset with the tribe. Thank you to everyone who painted Talatona with attitude.'
+        };
+        e.ctaLabel = { pt: 'Ver eventos', en: 'View events' };
+        e.href = 'https://attituderunclub.com/eventos';
+        renderHomeEventEditor();
+        toast('Evento criado — preenche imagem e textos, depois publica');
+      });
+      return;
+    }
+
+    wrap.innerHTML = `
+      <div class="hero-admin-item" style="align-items:flex-start;flex-wrap:wrap;">
+        <div style="width:96px;flex-shrink:0;">
+          ${ev.image
+            ? `<img src="${esc(ev.image)}" alt="" loading="lazy" style="width:96px;height:64px;object-fit:cover;border-radius:4px;" />`
+            : `<div class="slot-placeholder" style="width:96px;height:64px;font-size:0.65rem;">Sem img</div>`}
+          <div style="display:flex;gap:0.2rem;margin-top:0.25rem;flex-wrap:wrap;">
+            <button type="button" class="btn btn-sm btn-ghost" id="btn-home-event-img-up" title="Upload">↑</button>
+            <button type="button" class="btn btn-sm btn-ghost" id="btn-home-event-img-lib" title="Biblioteca">▣</button>
+          </div>
+        </div>
+        <div class="hero-admin-meta" style="flex:1;min-width:220px;">
+          <label style="font-size:0.7rem;color:var(--text-muted);">Badge PT</label>
+          <input type="text" id="he-badge-pt" value="${esc(ev.badge.pt || '')}" placeholder="EVENTO / EVENTO PASSADO" />
+          <label style="font-size:0.7rem;color:var(--text-muted);">Badge EN</label>
+          <input type="text" id="he-badge-en" value="${esc(ev.badge.en || '')}" placeholder="EVENT / PAST EVENT" />
+          <label style="font-size:0.7rem;color:var(--text-muted);">Título PT</label>
+          <input type="text" id="he-title-pt" value="${esc(ev.title.pt || '')}" placeholder="BIC COLOR FESTIVAL" />
+          <label style="font-size:0.7rem;color:var(--text-muted);">Título EN</label>
+          <input type="text" id="he-title-en" value="${esc(ev.title.en || '')}" placeholder="BIC COLOR FESTIVAL" />
+          <label style="font-size:0.7rem;color:var(--text-muted);">Data / local PT</label>
+          <input type="text" id="he-meta-pt" value="${esc(ev.meta.pt || '')}" placeholder="SÁB 21 NOV 2026 · TALATONA" />
+          <label style="font-size:0.7rem;color:var(--text-muted);">Data / local EN</label>
+          <input type="text" id="he-meta-en" value="${esc(ev.meta.en || '')}" placeholder="SAT 21 NOV 2026 · TALATONA" />
+          <label style="font-size:0.7rem;color:var(--text-muted);">Texto PT</label>
+          <textarea id="he-body-pt" rows="3" placeholder="Descrição curta…">${esc(ev.body.pt || '')}</textarea>
+          <label style="font-size:0.7rem;color:var(--text-muted);">Texto EN</label>
+          <textarea id="he-body-en" rows="3" placeholder="Short description…">${esc(ev.body.en || '')}</textarea>
+          <label style="font-size:0.7rem;color:var(--text-muted);">Botão PT</label>
+          <input type="text" id="he-cta-pt" value="${esc(ev.ctaLabel.pt || '')}" placeholder="Ver eventos" />
+          <label style="font-size:0.7rem;color:var(--text-muted);">Botão EN</label>
+          <input type="text" id="he-cta-en" value="${esc(ev.ctaLabel.en || '')}" placeholder="View events" />
+          <label style="font-size:0.7rem;color:var(--text-muted);">Link (URL)</label>
+          <input type="url" id="he-href" value="${esc(ev.href || '')}" placeholder="https://attituderunclub.com/eventos" />
+        </div>
+        <div class="hero-admin-actions" style="width:100%;margin-top:0.5rem;">
+          <button type="button" class="btn btn-sm btn-danger" id="btn-home-event-clear">Limpar / ocultar</button>
+        </div>
+      </div>
+    `;
+
+    const bind = (id, path) => {
+      const el = $('#' + id);
+      if (!el) return;
+      el.addEventListener('change', () => {
+        const e = ensureHomeEvent();
+        const parts = path.split('.');
+        if (parts.length === 2) {
+          if (!e[parts[0]] || typeof e[parts[0]] !== 'object') e[parts[0]] = { pt: '', en: '' };
+          e[parts[0]][parts[1]] = el.value.trim();
+        } else {
+          e[path] = el.value.trim();
+        }
+      });
+    };
+    bind('he-badge-pt', 'badge.pt');
+    bind('he-badge-en', 'badge.en');
+    bind('he-title-pt', 'title.pt');
+    bind('he-title-en', 'title.en');
+    bind('he-meta-pt', 'meta.pt');
+    bind('he-meta-en', 'meta.en');
+    bind('he-body-pt', 'body.pt');
+    bind('he-body-en', 'body.en');
+    bind('he-cta-pt', 'ctaLabel.pt');
+    bind('he-cta-en', 'ctaLabel.en');
+    bind('he-href', 'href');
+
+    $('#btn-home-event-img-up')?.addEventListener('click', () => {
+      const input = $('#home-event-file-input');
+      if (!input) return;
+      input.onchange = async () => {
+        const file = input.files?.[0];
+        input.value = '';
+        if (!file) return;
+        const result = await uploadToCloudinary(file);
+        if (result) {
+          const e = ensureHomeEvent();
+          e.image = result.url;
+          e.publicId = result.publicId || '';
+          mediaLibrary.unshift({
+            url: result.url,
+            publicId: result.publicId,
+            resourceType: result.resourceType,
+            name: file.name,
+            at: new Date().toISOString()
+          });
+          localStorage.setItem(MEDIA_LIB, JSON.stringify(mediaLibrary));
+          renderMedia();
+          renderHomeEventEditor();
+          toast('Imagem do evento actualizada', 'success');
+        }
+      };
+      input.click();
+    });
+
+    $('#btn-home-event-img-lib')?.addEventListener('click', () => {
+      pickingHomeEvent = true;
+      pickingModIndex = null;
+      pickingCoachIndex = null;
+      pickingResIndex = null;
+      switchPanel('media');
+      toast('Escolhe uma imagem da biblioteca (botão Usar)');
+    });
+
+    $('#btn-home-event-clear')?.addEventListener('click', () => {
+      sections.home_event = null;
+      renderHomeEventEditor();
+      toast('Evento removido do rascunho — publique para ocultar no site');
     });
   }
 
@@ -1597,6 +1793,7 @@
         renderSections();
         renderCoaches();
         renderResultados();
+        renderHomeEventEditor();
         renderSlots();
         renderDashboard();
       } catch (e) {
@@ -2081,6 +2278,7 @@
     renderSections();
     renderCoaches();
     renderResultados();
+    renderHomeEventEditor();
     renderSlots();
     renderDashboard();
     loadInbox();
