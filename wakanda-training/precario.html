@@ -104,7 +104,7 @@
       <a href="#aulas-grupo" class="price-jump-link" data-i18n="price.jump.group">Aulas de grupo</a>
       <a href="#treino-pt" class="price-jump-link" data-i18n="price.jump.pt">Treino personalizado</a>
       <a href="#aulas-wilson" class="price-jump-link" data-i18n="price.jump.wilson">Coach Wilson</a>
-      <a href="#pagamento" class="price-jump-link" data-i18n="price.jump.pay">Pagamento</a>
+      <a href="#contasbancarias" class="price-jump-link" data-i18n="price.jump.pay">Pagamento</a>
     </div>
   </nav>
 
@@ -519,8 +519,8 @@
     </div>
   </section>
 
-  <!-- PAGAMENTO -->
-  <section class="section" id="pagamento">
+  <!-- CONTAS BANCÁRIAS / PAGAMENTO -->
+  <section class="section" id="contasbancarias">
     <div class="container">
       <div class="section-header">
         <h2 data-i18n="price.pay.h2">Pagamento</h2>
@@ -531,7 +531,9 @@
         <div class="card">
           <div class="card-body">
             <h3 class="mb-sm">Banco BAI</h3>
-            <p class="bank-line" data-i18n="price.pay.iban">IBAN</p>
+            <p class="bank-line">Conta</p>
+            <p class="bank-value">11128001810001</p>
+            <p class="bank-line mt-sm" data-i18n="price.pay.iban">IBAN</p>
             <p class="bank-value" id="iban-bai">AO06 0040 0000 1128 0018 1011 3</p>
             <button type="button" class="btn btn-sm mt-sm" data-i18n="price.pay.copy.iban" onclick="copyText('AO06004000001128001810113', this)">Copiar IBAN</button>
             <p class="price-note mt-sm" data-i18n="price.pay.holder">Titular: Corpos Malhados — Prestação de Serviços, Lda</p>
@@ -540,9 +542,12 @@
         <div class="card">
           <div class="card-body">
             <h3 class="mb-sm">Banco BCI</h3>
-            <p class="bank-line" data-i18n="price.pay.iban">IBAN</p>
+            <p class="bank-line">Conta</p>
+            <p class="bank-value">7487003310001</p>
+            <p class="bank-line mt-sm" data-i18n="price.pay.iban">IBAN</p>
             <p class="bank-value" id="iban-bci">AO06 0005 0000 7487 0033 1019 7</p>
             <button type="button" class="btn btn-sm mt-sm" data-i18n="price.pay.copy.iban" onclick="copyText('AO06000500007487003310197', this)">Copiar IBAN</button>
+            <p class="price-note mt-sm" data-i18n="price.pay.holder">Titular: Corpos Malhados — Prestação de Serviços, Lda</p>
           </div>
         </div>
         <div class="card">
@@ -555,8 +560,10 @@
         </div>
         <div class="card">
           <div class="card-body">
-            <h3 class="mb-sm">WhatsApp</h3>
-            <p class="price-note" data-i18n="price.pay.receipt">Envia o comprovativo aqui:</p>
+            <h3 class="mb-sm">PayPay</h3>
+            <p class="price-note" style="margin-bottom: 0.75rem;">Corpos Malhados Prestação de Serviços (SU), Lda</p>
+            <img src="images/paypay-qr.png" alt="QR Code PayPay — Corpos Malhados" width="160" height="160" style="display:block; margin: 0 auto 0.75rem; border-radius: 8px; background: #fff;" loading="lazy" decoding="async" />
+            <p class="price-note" data-i18n="price.pay.receipt">Após pagar, envia o comprovativo:</p>
             <p class="bank-value bank-value--gold">+244 940 668 530</p>
             <a href="#" class="btn btn-sm btn-solid mt-sm" data-i18n="price.pay.open.wa" onclick="openWhatsApp('Olá! Segue o comprovativo de pagamento.'); return false;">Abrir WhatsApp</a>
           </div>

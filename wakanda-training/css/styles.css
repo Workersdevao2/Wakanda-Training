@@ -664,7 +664,9 @@ a.card-overlay:hover .card-img {
 #zumba,
 #kids,
 #jiujitsu,
-#judo {
+#judo,
+#localizacao,
+#contasbancarias {
   scroll-margin-top: 120px;
 }
 
@@ -2642,13 +2644,13 @@ body.has-sticky-cart {
   /* Section headers: less air, clearer hierarchy */
   #aulas-grupo .section-header,
   #treino-pt .section-header,
-  #pagamento .section-header {
+  #contasbancarias .section-header {
     margin-bottom: 1.25rem;
     text-align: left;
   }
   #aulas-grupo .section-header p,
   #treino-pt .section-header p,
-  #pagamento .section-header p {
+  #contasbancarias .section-header p {
     margin-left: 0;
     margin-right: 0;
     max-width: none;
