@@ -3521,6 +3521,17 @@ body.has-sticky-cart {
   font-size: 0.8rem;
   color: var(--text-muted);
 }
+.sos-pay-card .sos-pay-qr {
+  display: block;
+  width: 180px;
+  max-width: 100%;
+  height: auto;
+  margin: 1rem auto 0.75rem;
+  border-radius: 8px;
+  background: #fff;
+  padding: 0.4rem;
+  box-sizing: border-box;
+}
 
 .sos-form-card {
   background: var(--surface);

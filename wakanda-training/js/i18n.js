@@ -1142,11 +1142,19 @@
     },
     'sos.pay.account': { pt: 'Conta / Referência', en: 'Account / Reference' },
     'sos.pay.holder': { pt: 'Titular', en: 'Account holder' },
-    'sos.pay.iban': { pt: 'IBAN', en: 'IBAN' },
+    'sos.pay.iban': { pt: 'IBAN / KWIK', en: 'IBAN / KWIK' },
     'sos.pay.kwik': { pt: 'Código KWIK (USD)', en: 'KWIK code (USD)' },
+    'sos.pay.kwik.scan': {
+      pt: 'Digitaliza o QR KWIK ou usa o código acima.',
+      en: 'Scan the KWIK QR or use the code above.'
+    },
     'sos.pay.entity': { pt: 'Entidade', en: 'Entity' },
     'sos.pay.ref': { pt: 'Referência', en: 'Reference' },
     'sos.pay.paypay': { pt: 'Pagar com PayPay', en: 'Pay with PayPay' },
+    'sos.pay.paypay.scan': {
+      pt: 'Digitaliza o QR ou abre o botão PayPay no telemóvel.',
+      en: 'Scan the QR or open the PayPay button on your phone.'
+    },
     'sos.pay.after': {
       pt: 'Após o pagamento, envia o comprovativo no WhatsApp oficial ou preenche o formulário ao lado.',
       en: 'After paying, send the receipt on the official WhatsApp or fill in the form beside this.'
