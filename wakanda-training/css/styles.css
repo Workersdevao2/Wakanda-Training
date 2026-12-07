@@ -3556,6 +3556,11 @@ body.has-sticky-cart {
   color: var(--text);
   font: inherit;
 }
+.sos-form-card input[type="file"] {
+  padding: 0.55rem 0.5rem;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
 .sos-form-card input:focus,
 .sos-form-card select:focus,
 .sos-form-card textarea:focus {

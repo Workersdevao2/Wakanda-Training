@@ -1153,14 +1153,25 @@
     },
     'sos.form.h2': { pt: 'Confirmar contribuição', en: 'Confirm your contribution' },
     'sos.form.lead': {
-      pt: 'Regista a tua ajuda. O comprovativo pode ser enviado também no chat do WhatsApp.',
-      en: 'Register your support. You can also send the receipt in the WhatsApp chat.'
+      pt: 'Regista a tua ajuda. Podes anexar o comprovativo (imagem ou PDF) ou enviá-lo depois no WhatsApp.',
+      en: 'Register your support. You can attach the receipt (image or PDF) or send it later on WhatsApp.'
     },
     'sos.form.name': { pt: 'Nome', en: 'Name' },
     'sos.form.phone': { pt: 'Telefone / WhatsApp', en: 'Phone / WhatsApp' },
     'sos.form.amount': { pt: 'Valor (opcional)', en: 'Amount (optional)' },
     'sos.form.method': { pt: 'Método de pagamento', en: 'Payment method' },
     'sos.form.message': { pt: 'Mensagem (opcional)', en: 'Message (optional)' },
+    'sos.form.receipt': { pt: 'Comprovativo (opcional)', en: 'Receipt (optional)' },
+    'sos.form.receipt.hint': {
+      pt: 'JPG, PNG ou PDF · máx. 8 MB. Podes enviar depois no WhatsApp se preferires.',
+      en: 'JPG, PNG or PDF · max 8 MB. You can send it later on WhatsApp if you prefer.'
+    },
+    'sos.form.receipt.uploading': { pt: 'A carregar comprovativo…', en: 'Uploading receipt…' },
+    'sos.form.receipt.ok': { pt: 'Comprovativo anexado.', en: 'Receipt attached.' },
+    'sos.form.receipt.fail': {
+      pt: 'Não foi possível carregar o ficheiro. Podes enviar o comprovativo no WhatsApp.',
+      en: 'Could not upload the file. You can send the receipt on WhatsApp.'
+    },
     'sos.form.submit': { pt: 'Enviar e abrir WhatsApp', en: 'Send and open WhatsApp' },
     'sos.form.method.transfer': { pt: 'Transferência bancária', en: 'Bank transfer' },
     'sos.form.method.paypay': { pt: 'PayPay', en: 'PayPay' },

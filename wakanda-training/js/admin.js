@@ -1929,11 +1929,24 @@
           ? new Date(s.createdAt).toLocaleString('pt-AO', { dateStyle: 'short', timeStyle: 'short' })
           : '';
         const fieldLines = Object.keys(f)
-          .filter((k) => f[k])
-          .slice(0, 12)
-          .map((k) => `<div><strong>${esc(k)}:</strong> ${esc(String(f[k]))}</div>`)
+          .filter((k) => f[k] && k !== 'comprovativo')
+          .slice(0, 14)
+          .map((k) => {
+            const raw = String(f[k]);
+            if (
+              (k === 'comprovativo_url' || k === 'receipt_url') &&
+              /^https?:\/\//i.test(raw)
+            ) {
+              return `<div><strong>Comprovativo:</strong> <a href="${esc(raw)}" target="_blank" rel="noopener">Ver ficheiro</a></div>`;
+            }
+            return `<div><strong>${esc(k)}:</strong> ${esc(raw)}</div>`;
+          })
           .join('');
         const canConvert = s.type === 'inscricao' || s.type === 'form';
+        const receiptUrl =
+          (f.comprovativo_url && String(f.comprovativo_url)) ||
+          (f.receipt_url && String(f.receipt_url)) ||
+          '';
         return `
         <article class="inbox-card ${s.handled ? 'is-handled' : 'is-open'}" data-id="${esc(s.id)}">
           <div class="inbox-card-top">
@@ -1944,6 +1957,7 @@
           ${s.message ? `<div class="inbox-message">${esc(s.message)}</div>` : ''}
           <div class="inbox-actions">
             ${phone ? `<a class="btn btn-sm btn-solid" href="https://wa.me/${normalizeAoPhone(phone)}" target="_blank" rel="noopener">WhatsApp</a>` : ''}
+            ${receiptUrl ? `<a class="btn btn-sm btn-ghost" href="${esc(receiptUrl)}" target="_blank" rel="noopener">Comprovativo</a>` : ''}
             <button type="button" class="btn btn-sm btn-ghost" data-toggle-handled="${esc(s.id)}" data-handled="${s.handled ? '1' : '0'}">
               ${s.handled ? 'Marcar por tratar' : 'Marcar tratada'}
             </button>

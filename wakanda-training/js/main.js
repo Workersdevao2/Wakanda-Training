@@ -719,12 +719,50 @@ function submitFormToAdmin(payload) {
   }).catch(() => null);
 }
 
+/* Optional donation receipt → Cloudinary (unsigned preset, images + PDF) */
+const WT_CLOUD_NAME = 'ogtzpc3v';
+const WT_UPLOAD_PRESET = 'wakanda_unsigned';
+const WT_RECEIPT_FOLDER = 'wakanda-training/comprovativos';
+const WT_RECEIPT_MAX_BYTES = 8 * 1024 * 1024;
+
+async function uploadReceiptToCloudinary(file) {
+  if (!file) return null;
+  const isImage =
+    (file.type && file.type.startsWith('image/')) ||
+    /\.(jpe?g|png|gif|webp|avif)$/i.test(file.name || '');
+  const isPdf =
+    file.type === 'application/pdf' || /\.pdf$/i.test(file.name || '');
+  if (!isImage && !isPdf) {
+    throw new Error('unsupported_type');
+  }
+  if (file.size > WT_RECEIPT_MAX_BYTES) {
+    throw new Error('too_large');
+  }
+  const fd = new FormData();
+  fd.append('file', file);
+  fd.append('upload_preset', WT_UPLOAD_PRESET);
+  fd.append('folder', WT_RECEIPT_FOLDER);
+  // auto accepts image + raw (PDF) when the unsigned preset allows it
+  const res = await fetch(
+    `https://api.cloudinary.com/v1_1/${WT_CLOUD_NAME}/auto/upload`,
+    { method: 'POST', body: fd }
+  );
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const msg = (data && data.error && data.error.message) || 'upload_failed';
+    throw new Error(msg);
+  }
+  const url = data.secure_url || data.url;
+  if (!url) throw new Error('no_url');
+  return { url: String(url), publicId: data.public_id || '', resourceType: data.resource_type || '' };
+}
+
 /* =====================================================
    WhatsApp forms (perguntas + inscrição)
    ===================================================== */
 function initWaForms() {
   document.querySelectorAll('form.wa-form').forEach(form => {
-    form.addEventListener('submit', function (e) {
+    form.addEventListener('submit', async function (e) {
       e.preventDefault();
       const type = form.getAttribute('data-form-type') || '';
       const data = {};
@@ -732,6 +770,7 @@ function initWaForms() {
 
       form.querySelectorAll('input, select, textarea').forEach(el => {
         el.classList.remove('invalid');
+        if (el.type === 'file') return; // handled separately (doacao receipt)
         // Checkboxes: only include value when checked; otherwise empty
         let val = '';
         if (el.type === 'checkbox') {
@@ -756,6 +795,46 @@ function initWaForms() {
         const first = form.querySelector('.invalid');
         if (first) first.focus();
         return;
+      }
+
+      // SOS donation: optional receipt upload (image or PDF) → Cloudinary URL in fields
+      if (type === 'doacao' || type === 'sos') {
+        const fileInput = form.querySelector('input[type="file"][name="comprovativo"]');
+        const file = fileInput && fileInput.files && fileInput.files[0];
+        const statusEl = form.querySelector('#sos-receipt-status');
+        const submitBtn = form.querySelector('button[type="submit"]');
+        const langNow = (window.WakandaI18n && window.WakandaI18n.getLang()) || 'pt';
+        const t = (key, fallback) => {
+          if (window.WakandaI18n && typeof window.WakandaI18n.t === 'function') {
+            const v = window.WakandaI18n.t(key, langNow);
+            if (v) return v;
+          }
+          return fallback;
+        };
+        if (file) {
+          if (submitBtn) submitBtn.disabled = true;
+          if (statusEl) {
+            statusEl.style.display = 'block';
+            statusEl.textContent = t('sos.form.receipt.uploading', 'A carregar comprovativo…');
+          }
+          try {
+            const up = await uploadReceiptToCloudinary(file);
+            if (up && up.url) {
+              data.comprovativo_url = up.url;
+              if (statusEl) statusEl.textContent = t('sos.form.receipt.ok', 'Comprovativo anexado.');
+            }
+          } catch (err) {
+            if (statusEl) {
+              statusEl.textContent = t(
+                'sos.form.receipt.fail',
+                'Não foi possível carregar o ficheiro. Podes enviar o comprovativo no WhatsApp.'
+              );
+            }
+            // continue without receipt — optional field
+          } finally {
+            if (submitBtn) submitBtn.disabled = false;
+          }
+        }
       }
 
       let message = '';
@@ -870,7 +949,9 @@ function initWaForms() {
             (data.valor ? '*Amount:* ' + data.valor + '\n' : '') +
             (data.metodo ? '*Method:* ' + data.metodo + '\n' : '') +
             (data.mensagem ? '*Message:* ' + data.mensagem + '\n' : '') +
-            '\n_I will send the payment receipt in this chat._';
+            (data.comprovativo_url
+              ? '*Receipt:* ' + data.comprovativo_url + '\n'
+              : '\n_I will send the payment receipt in this chat._');
         } else {
           message =
             'SOS Wakanda Training — *confirmação de contribuição*\n\n' +
@@ -879,7 +960,9 @@ function initWaForms() {
             (data.valor ? '*Valor:* ' + data.valor + '\n' : '') +
             (data.metodo ? '*Método:* ' + data.metodo + '\n' : '') +
             (data.mensagem ? '*Mensagem:* ' + data.mensagem + '\n' : '') +
-            '\n_Vou enviar o comprovativo de pagamento nesta conversa._';
+            (data.comprovativo_url
+              ? '*Comprovativo:* ' + data.comprovativo_url + '\n'
+              : '\n_Vou enviar o comprovativo de pagamento nesta conversa._');
         }
       } else {
         message =

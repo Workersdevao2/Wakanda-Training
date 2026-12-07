@@ -156,7 +156,7 @@
         <div class="sos-form-card">
           <h3 class="mb-sm" data-i18n="sos.form.h2">Confirmar contribuição</h3>
           <p class="mb-md" style="font-size: 0.9rem; color: var(--text-muted);" data-i18n="sos.form.lead">
-            Regista a tua ajuda. O comprovativo pode ser enviado também no chat do WhatsApp.
+            Regista a tua ajuda. Podes anexar o comprovativo (imagem ou PDF) ou enviá-lo depois no WhatsApp.
           </p>
           <form class="wa-form" data-form-type="doacao" id="form-doacao">
             <div class="form-row">
@@ -184,6 +184,12 @@
             <div class="form-row">
               <label for="sos-mensagem" data-i18n="sos.form.message">Mensagem (opcional)</label>
               <textarea id="sos-mensagem" name="mensagem" rows="3" placeholder=""></textarea>
+            </div>
+            <div class="form-row">
+              <label for="sos-comprovativo" data-i18n="sos.form.receipt">Comprovativo (opcional)</label>
+              <input type="file" id="sos-comprovativo" name="comprovativo" accept="image/*,application/pdf,.pdf" />
+              <p class="sos-pay-note" style="margin-top: 0.4rem;" data-i18n="sos.form.receipt.hint">JPG, PNG ou PDF · máx. 8 MB. Podes enviar depois no WhatsApp se preferires.</p>
+              <p id="sos-receipt-status" class="sos-pay-note" style="margin-top: 0.35rem; display: none;" aria-live="polite"></p>
             </div>
             <button type="submit" class="btn btn-solid" style="width: 100%; justify-content: center;">
               <span data-i18n="sos.form.submit">Enviar e abrir WhatsApp</span>
