@@ -3472,18 +3472,27 @@ body.has-sticky-cart {
   background: #000;
 }
 
+/* Contribute: mobile = stack; desktop = pay cards left (stacked) + form right */
+.sos-contribute-layout {
+  display: grid;
+  gap: 1.5rem;
+  align-items: start;
+}
+@media (min-width: 900px) {
+  .sos-contribute-layout {
+    grid-template-columns: 1fr 1fr;
+    gap: 1.75rem;
+  }
+}
+
 .sos-pay-grid {
   display: grid;
   gap: 1rem;
+  grid-template-columns: 1fr;
 }
-@media (min-width: 640px) {
+@media (min-width: 640px) and (max-width: 899px) {
   .sos-pay-grid {
-    grid-template-columns: repeat(2, 1fr);
-  }
-}
-@media (min-width: 960px) {
-  .sos-pay-grid {
-    grid-template-columns: repeat(3, 1fr);
+    grid-template-columns: 1fr;
   }
 }
 .sos-pay-card {
@@ -3518,7 +3527,14 @@ body.has-sticky-cart {
   border: 1px solid rgba(212, 175, 55, 0.25);
   border-radius: 12px;
   padding: 1.5rem;
-  max-width: 32rem;
+  max-width: none;
+  width: 100%;
+}
+@media (min-width: 900px) {
+  .sos-form-card {
+    position: sticky;
+    top: 5.5rem;
+  }
 }
 .sos-form-card .form-row {
   margin-bottom: 1rem;

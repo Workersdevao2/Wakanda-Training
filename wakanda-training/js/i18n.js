@@ -1148,8 +1148,8 @@
     'sos.pay.ref': { pt: 'Referência', en: 'Reference' },
     'sos.pay.paypay': { pt: 'Pagar com PayPay', en: 'Pay with PayPay' },
     'sos.pay.after': {
-      pt: 'Após o pagamento, envia o comprovativo no WhatsApp oficial ou preenche o formulário abaixo.',
-      en: 'After paying, send the receipt on the official WhatsApp or fill in the form below.'
+      pt: 'Após o pagamento, envia o comprovativo no WhatsApp oficial ou preenche o formulário ao lado.',
+      en: 'After paying, send the receipt on the official WhatsApp or fill in the form beside this.'
     },
     'sos.form.h2': { pt: 'Confirmar contribuição', en: 'Confirm your contribution' },
     'sos.form.lead': {

@@ -118,76 +118,78 @@
         </p>
       </div>
 
-      <div class="sos-pay-grid mb-lg">
-        <div class="sos-pay-card">
-          <h3 data-i18n="sos.pay.account">Conta / Referência</h3>
-          <p data-i18n="sos.pay.holder">Titular</p>
-          <strong>WILSON SIMAO MALAQUIAS BENJAMIM</strong>
-          <p style="margin-top: 0.75rem;"><span data-i18n="sos.pay.ref">Referência</span></p>
-          <strong>933 953 989</strong>
-          <p style="margin-top: 0.75rem;"><span data-i18n="sos.pay.entity">Entidade</span></p>
-          <strong>10116</strong>
+      <div class="sos-contribute-layout">
+        <div class="sos-pay-grid">
+          <div class="sos-pay-card">
+            <h3 data-i18n="sos.pay.account">Conta / Referência</h3>
+            <p data-i18n="sos.pay.holder">Titular</p>
+            <strong>WILSON SIMAO MALAQUIAS BENJAMIM</strong>
+            <p style="margin-top: 0.75rem;"><span data-i18n="sos.pay.ref">Referência</span></p>
+            <strong>933 953 989</strong>
+            <p style="margin-top: 0.75rem;"><span data-i18n="sos.pay.entity">Entidade</span></p>
+            <strong>10116</strong>
+          </div>
+
+          <div class="sos-pay-card">
+            <h3 data-i18n="sos.pay.iban">IBAN</h3>
+            <strong style="font-size: 0.95rem;">0420 0000 0000 0152 0479 6</strong>
+            <p style="margin-top: 0.75rem;"><span data-i18n="sos.pay.kwik">Código KWIK (USD)</span></p>
+            <strong>6509164924</strong>
+            <p class="sos-pay-note" data-i18n="sos.pay.after">Após o pagamento, envia o comprovativo no WhatsApp oficial ou preenche o formulário ao lado.</p>
+          </div>
+
+          <div class="sos-pay-card">
+            <h3 data-i18n="sos.pay.paypay">Pagar com PayPay</h3>
+            <p style="margin-bottom: 0.75rem;">PayPay AO</p>
+            <a href="https://qr.paypayao.com/app/open?action=pay&qrid=Q2b37Qf4ljkT2dIqgc3yN1CS&tradeToken=PAYPAYAO2026"
+               class="btn btn-solid"
+               target="_blank"
+               rel="noopener"
+               style="width: 100%; justify-content: center; margin-bottom: 0.75rem;">
+              <span data-i18n="sos.pay.paypay">Pagar com PayPay</span>
+            </a>
+            <p class="sos-pay-note">Ou digitaliza o QR no flyer oficial partilhado nos canais @wakandatraining.</p>
+          </div>
         </div>
 
-        <div class="sos-pay-card">
-          <h3 data-i18n="sos.pay.iban">IBAN</h3>
-          <strong style="font-size: 0.95rem;">0420 0000 0000 0152 0479 6</strong>
-          <p style="margin-top: 0.75rem;"><span data-i18n="sos.pay.kwik">Código KWIK (USD)</span></p>
-          <strong>6509164924</strong>
-          <p class="sos-pay-note" data-i18n="sos.pay.after">Após o pagamento, envia o comprovativo no WhatsApp oficial ou preenche o formulário abaixo.</p>
+        <!-- Confirmation form → admin inbox + WhatsApp -->
+        <div class="sos-form-card">
+          <h3 class="mb-sm" data-i18n="sos.form.h2">Confirmar contribuição</h3>
+          <p class="mb-md" style="font-size: 0.9rem; color: var(--text-muted);" data-i18n="sos.form.lead">
+            Regista a tua ajuda. O comprovativo pode ser enviado também no chat do WhatsApp.
+          </p>
+          <form class="wa-form" data-form-type="doacao" id="form-doacao">
+            <div class="form-row">
+              <label for="sos-nome" data-i18n="sos.form.name">Nome</label>
+              <input type="text" id="sos-nome" name="nome" required autocomplete="name" />
+            </div>
+            <div class="form-row">
+              <label for="sos-telefone" data-i18n="sos.form.phone">Telefone / WhatsApp</label>
+              <input type="tel" id="sos-telefone" name="telefone" required autocomplete="tel" />
+            </div>
+            <div class="form-row">
+              <label for="sos-valor" data-i18n="sos.form.amount">Valor (opcional)</label>
+              <input type="text" id="sos-valor" name="valor" placeholder="ex: 10.000 KZ" />
+            </div>
+            <div class="form-row">
+              <label for="sos-metodo" data-i18n="sos.form.method">Método de pagamento</label>
+              <select id="sos-metodo" name="metodo">
+                <option value="Transferência bancária" data-i18n="sos.form.method.transfer">Transferência bancária</option>
+                <option value="PayPay" data-i18n="sos.form.method.paypay">PayPay</option>
+                <option value="KWIK" data-i18n="sos.form.method.kwik">KWIK</option>
+                <option value="Multicaixa" data-i18n="sos.form.method.multicaixa">Multicaixa (Entidade/Ref)</option>
+                <option value="Outro" data-i18n="sos.form.method.other">Outro</option>
+              </select>
+            </div>
+            <div class="form-row">
+              <label for="sos-mensagem" data-i18n="sos.form.message">Mensagem (opcional)</label>
+              <textarea id="sos-mensagem" name="mensagem" rows="3" placeholder=""></textarea>
+            </div>
+            <button type="submit" class="btn btn-solid" style="width: 100%; justify-content: center;">
+              <span data-i18n="sos.form.submit">Enviar e abrir WhatsApp</span>
+            </button>
+          </form>
         </div>
-
-        <div class="sos-pay-card">
-          <h3 data-i18n="sos.pay.paypay">Pagar com PayPay</h3>
-          <p style="margin-bottom: 0.75rem;">PayPay AO</p>
-          <a href="https://qr.paypayao.com/app/open?action=pay&qrid=Q2b37Qf4ljkT2dIqgc3yN1CS&tradeToken=PAYPAYAO2026"
-             class="btn btn-solid"
-             target="_blank"
-             rel="noopener"
-             style="width: 100%; justify-content: center; margin-bottom: 0.75rem;">
-            <span data-i18n="sos.pay.paypay">Pagar com PayPay</span>
-          </a>
-          <p class="sos-pay-note">Ou digitaliza o QR no flyer oficial partilhado nos canais @wakandatraining.</p>
-        </div>
-      </div>
-
-      <!-- Confirmation form → admin inbox + WhatsApp -->
-      <div class="sos-form-card">
-        <h3 class="mb-sm" data-i18n="sos.form.h2">Confirmar contribuição</h3>
-        <p class="mb-md" style="font-size: 0.9rem; color: var(--text-muted);" data-i18n="sos.form.lead">
-          Regista a tua ajuda. O comprovativo pode ser enviado também no chat do WhatsApp.
-        </p>
-        <form class="wa-form" data-form-type="doacao" id="form-doacao">
-          <div class="form-row">
-            <label for="sos-nome" data-i18n="sos.form.name">Nome</label>
-            <input type="text" id="sos-nome" name="nome" required autocomplete="name" />
-          </div>
-          <div class="form-row">
-            <label for="sos-telefone" data-i18n="sos.form.phone">Telefone / WhatsApp</label>
-            <input type="tel" id="sos-telefone" name="telefone" required autocomplete="tel" />
-          </div>
-          <div class="form-row">
-            <label for="sos-valor" data-i18n="sos.form.amount">Valor (opcional)</label>
-            <input type="text" id="sos-valor" name="valor" placeholder="ex: 10.000 KZ" />
-          </div>
-          <div class="form-row">
-            <label for="sos-metodo" data-i18n="sos.form.method">Método de pagamento</label>
-            <select id="sos-metodo" name="metodo">
-              <option value="Transferência bancária" data-i18n="sos.form.method.transfer">Transferência bancária</option>
-              <option value="PayPay" data-i18n="sos.form.method.paypay">PayPay</option>
-              <option value="KWIK" data-i18n="sos.form.method.kwik">KWIK</option>
-              <option value="Multicaixa" data-i18n="sos.form.method.multicaixa">Multicaixa (Entidade/Ref)</option>
-              <option value="Outro" data-i18n="sos.form.method.other">Outro</option>
-            </select>
-          </div>
-          <div class="form-row">
-            <label for="sos-mensagem" data-i18n="sos.form.message">Mensagem (opcional)</label>
-            <textarea id="sos-mensagem" name="mensagem" rows="3" placeholder=""></textarea>
-          </div>
-          <button type="submit" class="btn btn-solid" style="width: 100%; justify-content: center;">
-            <span data-i18n="sos.form.submit">Enviar e abrir WhatsApp</span>
-          </button>
-        </form>
       </div>
     </div>
   </section>
