@@ -1173,6 +1173,31 @@
     },
     'sos.share.btn': { pt: 'Partilhar no WhatsApp', en: 'Share on WhatsApp' },
     'sos.official': { pt: 'Canais oficiais', en: 'Official channels' },
+    'sos.thanks.h2': { pt: 'Obrigado · Progresso', en: 'Thank you · Progress' },
+    'sos.thanks.lead': {
+      pt: 'Cada contribuição e cada partilha conta. A comunidade está a levantar a Wakanda Training — e vamos documentar o caminho.',
+      en: 'Every contribution and every share counts. The community is lifting Wakanda Training — and we will document the journey.'
+    },
+    'sos.thanks.b1': {
+      pt: 'Incêndio no ginásio (6 de dezembro de 2026) — campanha SOS activa.',
+      en: 'Gym fire (6 December 2026) — SOS campaign active.'
+    },
+    'sos.thanks.b2': {
+      pt: 'Página de doações e canais oficiais disponíveis para toda a comunidade.',
+      en: 'Donation page and official channels available for the whole community.'
+    },
+    'sos.thanks.b3': {
+      pt: 'Próximo: limpeza, avaliação de danos e plano de reequipamento.',
+      en: 'Next: clean-up, damage assessment and re-equipment plan.'
+    },
+    'sos.thanks.b4': {
+      pt: 'Actualizações serão partilhadas aqui e nos canais @wakandatraining.',
+      en: 'Updates will be shared here and on the @wakandatraining channels.'
+    },
+    'sos.thanks.close': {
+      pt: 'Um negócio cai, mas a comunidade levanta. Obrigado por cada gesto.',
+      en: 'A business may fall, but the community rises. Thank you for every gesture.'
+    },
   };
 
   function getLang() {

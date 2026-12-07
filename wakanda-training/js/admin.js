@@ -1909,7 +1909,11 @@
 
     let rows = submissions;
     if (inboxFilter === 'open') rows = rows.filter((s) => !s.handled);
-    if (inboxFilter === 'handled') rows = rows.filter((s) => s.handled);
+    else if (inboxFilter === 'handled') rows = rows.filter((s) => s.handled);
+    else if (inboxFilter === 'doacao') {
+      rows = rows.filter((s) => s.type === 'doacao' || s.type === 'sos');
+    }
+    // 'all' — no extra filter
 
     if (!rows.length) {
       list.innerHTML = '<p class="text-muted">Nenhuma mensagem neste filtro.</p>';

@@ -73,6 +73,30 @@ Wakanda-Training/
 | Checkout | `/checkout` |
 | SOS (incêndio / doações) | `/sos` |
 
+## SOS campaign (active — fire 2026-12-06)
+
+- Dedicated page: `/sos` (video, audio, payments, form `doacao` → Admin Inbox + WhatsApp)
+- Site-wide announcement bar → `/sos`
+- Home hero: “Mais que treino. Uma comunidade.” + SOS CTA after hero
+- Gold **SOS** link in desktop nav + mobile drawer on all public pages
+- Horários: temporary-location notice
+- Admin Inbox filter **Doações** (`type` `doacao` / `sos`)
+- Static **Obrigado · Progresso** section on `/sos` (edit bullets as recovery advances)
+
+### When the campaign ends (teardown checklist)
+
+Do this in one pass when the space is usable again (or when you switch to a “reabertura / progresso” tone):
+
+1. **Announcement bar** — on every public HTML page, change `announce-bar--sos` / SOS copy back to the normal Gordus (or reabertura) message; update `announce.text` in `js/i18n.js`.
+2. **Nav SOS links** — remove the gold `<a href="/sos" …>SOS</a>` from desktop `nav-desktop` and mobile `nav-drawer-links` on all public pages (keep `/sos` page itself if you convert it to “Obrigado / reconstrução”).
+3. **Home** — remove or replace the SOS CTA block after the hero; optionally restore hero line to lifestyle copy if desired.
+4. **Horários** — remove the “Treinos temporários” notice section (or replace with final venue).
+5. **`/sos`** — either convert to a thank-you / rebuild progress page (update bullets, drop urgency) or unpublish (remove from nav, lower sitemap priority, noindex if archived).
+6. **Sitemap / SEO** — adjust `/sos` priority or remove if archived.
+7. **Admin** — optional: keep **Doações** filter for historical inbox rows; no code change required.
+
+Files typically touched: all public `*.html` (announce + nav), `index.html` (hero CTA), `horarios.html`, `sos.html`, `js/i18n.js`, `sitemap.xml`.
+
 ## Admin panel + live catalog
 
 Full detail: **BLUEPRINT.md**.
