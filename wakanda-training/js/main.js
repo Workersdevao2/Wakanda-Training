@@ -114,10 +114,10 @@ document.addEventListener('DOMContentLoaded', () => {
   initCatalogAndShop();
 });
 
-// WhatsApp helper
+// WhatsApp helper — opens chat with the gym number (forms, CTAs to staff)
 function openWhatsApp(message = '') {
   const phone = '244940668530';
-  const text = encodeURIComponent(message);
+  const text = encodeURIComponent(normalizeWaMessage(message));
   window.open(`https://wa.me/${phone}?text=${text}`, '_blank');
 }
 
@@ -125,6 +125,26 @@ function openWhatsAppI18n(el) {
   const lang = (window.WakandaI18n && window.WakandaI18n.getLang()) || 'pt';
   const msg = (lang === 'en' ? el.getAttribute('data-wa-en') : el.getAttribute('data-wa-pt')) || '';
   openWhatsApp(msg);
+}
+
+// Share helper — no phone number → user picks who to send to
+function openWhatsAppShare(message = '') {
+  const text = encodeURIComponent(normalizeWaMessage(message));
+  window.open(`https://wa.me/?text=${text}`, '_blank');
+}
+
+function openWhatsAppShareI18n(el) {
+  const lang = (window.WakandaI18n && window.WakandaI18n.getLang()) || 'pt';
+  const msg = (lang === 'en' ? el.getAttribute('data-wa-en') : el.getAttribute('data-wa-pt')) || '';
+  openWhatsAppShare(msg);
+}
+
+/** Turn attribute-encoded %0A into real newlines before encodeURIComponent */
+function normalizeWaMessage(message) {
+  return String(message || '')
+    .replace(/%0D%0A/gi, '\n')
+    .replace(/%0A/gi, '\n')
+    .replace(/%0D/gi, '\n');
 }
 
 /* =====================================================
