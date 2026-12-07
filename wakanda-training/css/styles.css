@@ -3394,23 +3394,25 @@ body.has-sticky-cart {
   border-radius: 8px;
   overflow: hidden;
   border: 1px solid rgba(255,255,255,0.08);
+  background: #0a0a0a;
 }
 .sos-cta-media img {
   width: 100%;
   height: auto;
   display: block;
-  object-fit: cover;
-  max-height: 280px;
+  object-fit: contain;
+  object-position: center;
+  max-height: none;
 }
 @media (min-width: 768px) {
   .sos-cta-grid {
-    grid-template-columns: 1.2fr 1fr;
+    grid-template-columns: 1.15fr 1fr;
   }
   .sos-cta-card {
     padding: 2rem;
   }
   .sos-cta-media img {
-    max-height: 320px;
+    max-height: none;
   }
 }
 

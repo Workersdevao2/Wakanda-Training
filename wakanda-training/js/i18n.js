@@ -1134,6 +1134,7 @@
     },
     'sos.video.h2': { pt: 'A mensagem da tribo', en: 'The tribe’s message' },
     'sos.audio.h2': { pt: 'Mensagem do William Canadá', en: 'Message from William Canadá' },
+    'sos.videos.cta': { pt: 'Ver vídeos', en: 'Watch videos' },
     'sos.donate.h2': { pt: 'Como contribuir', en: 'How to contribute' },
     'sos.donate.lead': {
       pt: 'Qualquer contribuição faz a diferença. Podes transferir, pagar por referência ou usar PayPay. Depois envia o comprovativo pelo formulário ou WhatsApp.',
