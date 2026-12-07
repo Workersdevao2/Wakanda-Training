@@ -20,15 +20,16 @@
     'nav.enroll': { pt: 'Inscrição', en: 'Join' },
     'nav.contact': { pt: 'Contacto', en: 'Contact' },
     'announce.text': {
-      pt: 'GORDUS PROJECT <em>90+</em> · Inscrições abertas',
-      en: 'GORDUS PROJECT <em>90+</em> · Enrollment open'
+      pt: 'SOS WAKANDA · <em>Incêndio</em> · Ajuda a reerguer o ginásio',
+      en: 'SOS WAKANDA · <em>Fire</em> · Help rebuild the gym'
     },
+    'nav.sos': { pt: 'SOS', en: 'SOS' },
 
     /* ---------- Common / footer ---------- */
     'footer.nav': { pt: 'Navegação', en: 'Navigate' },
     'footer.contact': { pt: 'Contacto', en: 'Contact' },
     'footer.rights': { pt: '© 2026 Wakanda Training. Todos os direitos reservados.', en: '© 2026 Wakanda Training. All rights reserved.' },
-    'footer.tagline': { pt: 'Mais que treino, um estilo de vida.', en: 'More than training. A lifestyle.' },
+    'footer.tagline': { pt: 'Mais que treino, uma comunidade.', en: 'More than training. A community.' },
     'footer.address': {
       pt: 'Benfica, Rua Direita do BFA<br>Defronte ao Condomínio Ville Vermont<br>Luanda, Angola',
       en: 'Benfica, Rua Direita do BFA<br>Opposite Ville Vermont Condo<br>Luanda, Angola'
@@ -40,13 +41,21 @@
 
     /* ---------- Home ---------- */
     'home.tag': { pt: 'High Performance • Luanda', en: 'High Performance • Luanda' },
-    'home.h1': { pt: 'Mais que treino.<br>Um estilo de vida.', en: 'More than training.<br>A lifestyle.' },
+    'home.h1': { pt: 'Mais que treino.<br>Uma comunidade.', en: 'More than training.<br>A community.' },
     'home.lead': {
       pt: 'Ginásio high performance em Benfica, Luanda. CrossFit, Hyrox, Musculação, Kickboxing, Zumba e o Gordus Project. Disciplina, comunidade e resultados reais.',
       en: 'High-performance gym in Benfica, Luanda. CrossFit, Hyrox, Strength, Kickboxing, Zumba and the Gordus Project. Discipline, community and real results.'
     },
     'home.cta.trial': { pt: 'Aula Experimental Grátis', en: 'Free Trial Class' },
     'home.cta.gordus': { pt: 'Ver Gordus Project', en: 'See Gordus Project' },
+    'home.sos.tag': { pt: 'Urgente', en: 'Urgent' },
+    'home.sos.h2': { pt: 'SOS Wakanda Training', en: 'SOS Wakanda Training' },
+    'home.sos.lead': {
+      pt: 'Um incêndio devastou o nosso espaço e consumiu os equipamentos. Hoje precisamos da força da nossa comunidade para recomeçar.',
+      en: 'A fire destroyed our space and equipment. Today we need the strength of our community to start again.'
+    },
+    'home.sos.cta': { pt: 'Contribuir agora', en: 'Contribute now' },
+    'home.sos.more': { pt: 'Ver a história completa', en: 'See the full story' },
     'home.gordus.tag': { pt: 'Campanha activa', en: 'Active campaign' },
     'home.gordus.h2': { pt: 'Gordus Project', en: 'Gordus Project' },
     'home.gordus.lead': {
@@ -152,6 +161,12 @@
       pt: 'Horários sujeitos a alteração. Confirma sempre no WhatsApp.',
       en: 'Times may change. Always confirm on WhatsApp.'
     },
+    'sch.temp.title': { pt: 'Treinos temporários', en: 'Temporary training locations' },
+    'sch.temp.body': {
+      pt: 'Após o incêndio no ginásio, os horários e o local podem mudar. Contacta-nos no WhatsApp para confirmares o local actual e a disponibilidade.',
+      en: 'After the gym fire, times and location may change. Contact us on WhatsApp to confirm the current venue and availability.'
+    },
+    'sch.temp.cta': { pt: 'Confirmar no WhatsApp', en: 'Confirm on WhatsApp' },
     'sch.highlights': { pt: 'Destaques', en: 'Highlights' },
     'sch.try.h2': { pt: 'Queres experimentar?', en: 'Want to try?' },
     'sch.try.lead': {
@@ -1096,6 +1111,68 @@
       en: 'Tell us the goal, headcount and preferred date. We build a tailored proposal for team building, events or workplace fitness.'
     },
     'corp.cta.btn': { pt: 'Falar no WhatsApp', en: 'Chat on WhatsApp' },
+
+    /* ---------- SOS / Rebuild ---------- */
+    'sos.h1': { pt: 'SOS Wakanda Training', en: 'SOS Wakanda Training' },
+    'sos.tag': { pt: 'A comunidade levanta', en: 'The community rises' },
+    'sos.lead': {
+      pt: 'Um incêndio devastou o nosso espaço e consumiu os equipamentos construídos com tanto esforço. Hoje precisamos de ti para reerguer a Wakanda Training.',
+      en: 'A fire devastated our space and consumed the equipment built with so much effort. Today we need you to help rebuild Wakanda Training.'
+    },
+    'sos.story.h2': { pt: 'O que aconteceu', en: 'What happened' },
+    'sos.story.p1': {
+      pt: 'No domingo, 6 de dezembro de 2026, um incêndio atingiu o ginásio Wakanda Training, na Estrada Direita do BFA, frente ao condomínio Vila Vermont (Benfica / Talatona).',
+      en: 'On Sunday, 6 December 2026, a fire hit the Wakanda Training gym on Estrada Direita do BFA, opposite Vila Vermont (Benfica / Talatona).'
+    },
+    'sos.story.p2': {
+      pt: 'Mais que um ginásio, a Wakanda é família e faz parte da rotina de muitos moradores de Benfica, Talatona e Luanda — um lugar para confraternizar, cuidar da mente, do corpo e da saúde.',
+      en: 'More than a gym, Wakanda is family and part of the routine for many people in Benfica, Talatona and Luanda — a place to connect, care for mind, body and health.'
+    },
+    'sos.story.p3': {
+      pt: 'Há poucos dias a comunidade pedia donativos para ajudar outros. Hoje é a nossa vez de estender a mão. Um negócio cai, mas a comunidade levanta.',
+      en: 'Only days ago the community was collecting donations to help others. Today it is our turn to reach out. A business may fall, but the community rises.'
+    },
+    'sos.video.h2': { pt: 'A mensagem da tribo', en: 'The tribe’s message' },
+    'sos.audio.h2': { pt: 'Mensagem do William Canadá', en: 'Message from William Canadá' },
+    'sos.donate.h2': { pt: 'Como contribuir', en: 'How to contribute' },
+    'sos.donate.lead': {
+      pt: 'Qualquer contribuição faz a diferença. Podes transferir, pagar por referência ou usar PayPay. Depois envia o comprovativo pelo formulário ou WhatsApp.',
+      en: 'Every contribution counts. You can transfer, pay by reference or use PayPay. Then send the receipt via the form or WhatsApp.'
+    },
+    'sos.pay.account': { pt: 'Conta / Referência', en: 'Account / Reference' },
+    'sos.pay.holder': { pt: 'Titular', en: 'Account holder' },
+    'sos.pay.iban': { pt: 'IBAN', en: 'IBAN' },
+    'sos.pay.kwik': { pt: 'Código KWIK (USD)', en: 'KWIK code (USD)' },
+    'sos.pay.entity': { pt: 'Entidade', en: 'Entity' },
+    'sos.pay.ref': { pt: 'Referência', en: 'Reference' },
+    'sos.pay.paypay': { pt: 'Pagar com PayPay', en: 'Pay with PayPay' },
+    'sos.pay.after': {
+      pt: 'Após o pagamento, envia o comprovativo no WhatsApp oficial ou preenche o formulário abaixo.',
+      en: 'After paying, send the receipt on the official WhatsApp or fill in the form below.'
+    },
+    'sos.form.h2': { pt: 'Confirmar contribuição', en: 'Confirm your contribution' },
+    'sos.form.lead': {
+      pt: 'Regista a tua ajuda. O comprovativo pode ser enviado também no chat do WhatsApp.',
+      en: 'Register your support. You can also send the receipt in the WhatsApp chat.'
+    },
+    'sos.form.name': { pt: 'Nome', en: 'Name' },
+    'sos.form.phone': { pt: 'Telefone / WhatsApp', en: 'Phone / WhatsApp' },
+    'sos.form.amount': { pt: 'Valor (opcional)', en: 'Amount (optional)' },
+    'sos.form.method': { pt: 'Método de pagamento', en: 'Payment method' },
+    'sos.form.message': { pt: 'Mensagem (opcional)', en: 'Message (optional)' },
+    'sos.form.submit': { pt: 'Enviar e abrir WhatsApp', en: 'Send and open WhatsApp' },
+    'sos.form.method.transfer': { pt: 'Transferência bancária', en: 'Bank transfer' },
+    'sos.form.method.paypay': { pt: 'PayPay', en: 'PayPay' },
+    'sos.form.method.kwik': { pt: 'KWIK', en: 'KWIK' },
+    'sos.form.method.multicaixa': { pt: 'Multicaixa (Entidade/Ref)', en: 'Multicaixa (Entity/Ref)' },
+    'sos.form.method.other': { pt: 'Outro', en: 'Other' },
+    'sos.share.h2': { pt: 'Partilha esta causa', en: 'Share this cause' },
+    'sos.share.lead': {
+      pt: 'Se não puderes contribuir agora, partilhar já ajuda a chegar mais longe.',
+      en: 'If you cannot contribute right now, sharing still helps us reach further.'
+    },
+    'sos.share.btn': { pt: 'Partilhar no WhatsApp', en: 'Share on WhatsApp' },
+    'sos.official': { pt: 'Canais oficiais', en: 'Official channels' },
   };
 
   function getLang() {

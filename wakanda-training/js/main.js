@@ -841,6 +841,26 @@ function initWaForms() {
           (data.email ? '*Email:* ' + data.email + '\n' : '') +
           (data.assunto ? '*Assunto:* ' + data.assunto + '\n' : '') +
           (data.mensagem ? '*Mensagem:* ' + data.mensagem + '\n' : '');
+      } else if (type === 'doacao' || type === 'sos') {
+        if (en) {
+          message =
+            'SOS Wakanda Training — *contribution confirmation*\n\n' +
+            '*Name:* ' + (data.nome || '') + '\n' +
+            '*Phone:* ' + (data.telefone || '') + '\n' +
+            (data.valor ? '*Amount:* ' + data.valor + '\n' : '') +
+            (data.metodo ? '*Method:* ' + data.metodo + '\n' : '') +
+            (data.mensagem ? '*Message:* ' + data.mensagem + '\n' : '') +
+            '\n_I will send the payment receipt in this chat._';
+        } else {
+          message =
+            'SOS Wakanda Training — *confirmação de contribuição*\n\n' +
+            '*Nome:* ' + (data.nome || '') + '\n' +
+            '*Telefone:* ' + (data.telefone || '') + '\n' +
+            (data.valor ? '*Valor:* ' + data.valor + '\n' : '') +
+            (data.metodo ? '*Método:* ' + data.metodo + '\n' : '') +
+            (data.mensagem ? '*Mensagem:* ' + data.mensagem + '\n' : '') +
+            '\n_Vou enviar o comprovativo de pagamento nesta conversa._';
+        }
       } else {
         message =
           'Olá! Contacto via formulário do site (' + (type || 'form') + ').\n\n' +

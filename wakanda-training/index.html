@@ -57,7 +57,7 @@
 </head>
 <body>
     <!-- Announcement bar -->
-  <a href="/projetos" class="announce-bar"><span data-i18n-html="announce.text">GORDUS PROJECT <em>90+</em> · Inscrições abertas</span></a>
+  <a href="/sos" class="announce-bar announce-bar--sos"><span data-i18n-html="announce.text">SOS WAKANDA · <em>Incêndio</em> · Ajuda a reerguer o ginásio</span></a>
 
   <!-- Header -->
   <header class="header">
@@ -92,6 +92,7 @@
         <a href="/resultados"><span data-i18n="nav.results">Resultados</span></a>
         <a href="/inscricao"><span data-i18n="nav.enroll">Inscrição</span></a>
         <a href="/contacto"><span data-i18n="nav.contact">Contacto</span></a>
+        <a href="/sos" style="color: var(--gold);"><span data-i18n="nav.sos">SOS</span></a>
       </nav>
     </div>
   </header>
@@ -105,6 +106,7 @@
     </div>
     <div class="nav-drawer-links">
       <a href="/"><span data-i18n="nav.home">Início</span></a>
+      <a href="/sos" style="color: var(--gold);"><span data-i18n="nav.sos">SOS</span></a>
       <a href="/sobre"><span data-i18n="nav.about">Sobre Nós</span></a>
       <a href="/modalidades"><span data-i18n="nav.modalities">Modalidades</span></a>
       <a href="/projetos"><span data-i18n="nav.projects">Projetos</span></a>
@@ -176,7 +178,7 @@
     <div class="container hero-inner">
       <div class="hero-content">
         <span class="hero-tag" data-i18n="home.tag">High Performance • Luanda</span>
-        <h1 data-i18n-html="home.h1">Mais que treino.<br>Um estilo de vida.</h1>
+        <h1 data-i18n-html="home.h1">Mais que treino.<br>Uma comunidade.</h1>
         <p class="lead" data-i18n="home.lead">
           Ginásio high performance em Benfica, Luanda. CrossFit, Hyrox, Musculação, Kickboxing, Zumba e o Gordus Project. Disciplina, comunidade e resultados reais.
         </p>
@@ -192,6 +194,30 @@
     </div>
 
     <div class="hero-dots" id="hero-dots" aria-hidden="true"></div>
+  </section>
+
+  <!-- SOS Fire CTA -->
+  <section class="section section-sos-cta" style="padding-top: 2.5rem; padding-bottom: 2.5rem; background: var(--surface);">
+    <div class="container">
+      <div class="sos-cta-card">
+        <div class="sos-cta-badge" data-i18n="home.sos.tag">Urgente</div>
+        <div class="sos-cta-grid">
+          <div class="sos-cta-copy">
+            <h2 class="mb-sm" data-i18n="home.sos.h2">SOS Wakanda Training</h2>
+            <p class="mb-md" style="color: var(--text-muted); max-width: 36rem;" data-i18n="home.sos.lead">
+              Um incêndio devastou o nosso espaço e consumiu os equipamentos. Hoje precisamos da força da nossa comunidade para recomeçar.
+            </p>
+            <div class="sos-cta-actions">
+              <a href="/sos" class="btn btn-solid"><span data-i18n="home.sos.cta">Contribuir agora</span></a>
+              <a href="/sos#historia" class="btn btn-ghost"><span data-i18n="home.sos.more">Ver a história completa</span></a>
+            </div>
+          </div>
+          <div class="sos-cta-media">
+            <img src="images/sos-flyer.jpg" alt="SOS Wakanda Training — antes e agora" loading="lazy" decoding="async" />
+          </div>
+        </div>
+      </div>
+    </div>
   </section>
 
   <!-- Flagship Project, image first -->

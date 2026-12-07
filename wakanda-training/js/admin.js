@@ -1887,6 +1887,8 @@
       'pergunta-evento': 'Pergunta · evento',
       contacto: 'Contacto',
       contact: 'Contacto',
+      doacao: 'Doação SOS',
+      sos: 'Doação SOS',
       form: 'Formulário'
     };
     return map[t] || t || 'Formulário';

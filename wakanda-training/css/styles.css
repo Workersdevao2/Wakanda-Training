@@ -3347,3 +3347,215 @@ body.has-sticky-cart {
     padding: 2rem 2.25rem;
   }
 }
+
+/* ========== SOS / Rebuild campaign ========== */
+.announce-bar--sos {
+  background: linear-gradient(90deg, #1a0a0a 0%, #3a1510 50%, #1a0a0a 100%);
+  color: #fff;
+  border-bottom: 1px solid rgba(212, 175, 55, 0.35);
+}
+.announce-bar--sos em {
+  color: var(--gold);
+  font-style: normal;
+  font-weight: 600;
+}
+
+.sos-cta-card {
+  position: relative;
+  border: 1px solid rgba(212, 175, 55, 0.35);
+  border-radius: 12px;
+  background: var(--bg);
+  overflow: hidden;
+  padding: 1.5rem;
+}
+.sos-cta-badge {
+  display: inline-block;
+  background: #c0392b;
+  color: #fff;
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  padding: 0.3rem 0.7rem;
+  border-radius: 4px;
+  margin-bottom: 1rem;
+}
+.sos-cta-grid {
+  display: grid;
+  gap: 1.5rem;
+  align-items: center;
+}
+.sos-cta-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+.sos-cta-media {
+  border-radius: 8px;
+  overflow: hidden;
+  border: 1px solid rgba(255,255,255,0.08);
+}
+.sos-cta-media img {
+  width: 100%;
+  height: auto;
+  display: block;
+  object-fit: cover;
+  max-height: 280px;
+}
+@media (min-width: 768px) {
+  .sos-cta-grid {
+    grid-template-columns: 1.2fr 1fr;
+  }
+  .sos-cta-card {
+    padding: 2rem;
+  }
+  .sos-cta-media img {
+    max-height: 320px;
+  }
+}
+
+/* SOS page */
+.sos-before-after {
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: 1fr 1fr;
+}
+.sos-before-after figure {
+  margin: 0;
+  position: relative;
+  border-radius: 8px;
+  overflow: hidden;
+  border: 1px solid rgba(255,255,255,0.08);
+}
+.sos-before-after img {
+  width: 100%;
+  height: 180px;
+  object-fit: cover;
+  display: block;
+}
+.sos-before-after figcaption {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  right: 0;
+  background: linear-gradient(transparent, rgba(0,0,0,0.85));
+  color: #fff;
+  font-weight: 700;
+  font-size: 0.8rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  padding: 1.5rem 0.75rem 0.6rem;
+}
+@media (min-width: 640px) {
+  .sos-before-after img {
+    height: 240px;
+  }
+}
+
+.sos-video-wrap {
+  position: relative;
+  border-radius: 12px;
+  overflow: hidden;
+  border: 1px solid rgba(212, 175, 55, 0.25);
+  background: #000;
+  aspect-ratio: 9 / 16;
+  max-width: 420px;
+  margin: 0 auto;
+}
+.sos-video-wrap video {
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: contain;
+  background: #000;
+}
+
+.sos-pay-grid {
+  display: grid;
+  gap: 1rem;
+}
+@media (min-width: 640px) {
+  .sos-pay-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+@media (min-width: 960px) {
+  .sos-pay-grid {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+.sos-pay-card {
+  background: var(--surface);
+  border: 1px solid rgba(255,255,255,0.08);
+  border-radius: 10px;
+  padding: 1.25rem;
+}
+.sos-pay-card h3 {
+  font-size: 0.95rem;
+  margin: 0 0 0.75rem;
+  color: var(--gold);
+}
+.sos-pay-card p {
+  margin: 0 0 0.4rem;
+  font-size: 0.88rem;
+  color: var(--text-muted);
+}
+.sos-pay-card strong {
+  color: var(--text);
+  font-size: 1.05rem;
+  word-break: break-all;
+}
+.sos-pay-card .sos-pay-note {
+  margin-top: 0.75rem;
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}
+
+.sos-form-card {
+  background: var(--surface);
+  border: 1px solid rgba(212, 175, 55, 0.25);
+  border-radius: 12px;
+  padding: 1.5rem;
+  max-width: 32rem;
+}
+.sos-form-card .form-row {
+  margin-bottom: 1rem;
+}
+.sos-form-card label {
+  display: block;
+  font-size: 0.85rem;
+  margin-bottom: 0.35rem;
+  color: var(--text-muted);
+}
+.sos-form-card input,
+.sos-form-card select,
+.sos-form-card textarea {
+  width: 100%;
+  padding: 0.7rem 0.85rem;
+  border-radius: 6px;
+  border: 1px solid rgba(255,255,255,0.12);
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+}
+.sos-form-card input:focus,
+.sos-form-card select:focus,
+.sos-form-card textarea:focus {
+  outline: none;
+  border-color: var(--gold);
+}
+.sos-form-card .invalid {
+  border-color: #c0392b !important;
+}
+
+.sos-audio-wrap {
+  background: var(--surface);
+  border-radius: 10px;
+  padding: 1rem 1.25rem;
+  border: 1px solid rgba(255,255,255,0.08);
+  max-width: 36rem;
+}
+.sos-audio-wrap audio {
+  width: 100%;
+  margin-top: 0.5rem;
+}

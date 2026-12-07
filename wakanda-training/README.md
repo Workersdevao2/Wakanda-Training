@@ -71,6 +71,7 @@ Wakanda-Training/
 | Inscrição | `/inscricao` |
 | Contacto | `/contacto` |
 | Checkout | `/checkout` |
+| SOS (incêndio / doações) | `/sos` |
 
 ## Admin panel + live catalog
 
