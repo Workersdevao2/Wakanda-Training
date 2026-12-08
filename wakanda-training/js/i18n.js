@@ -1140,9 +1140,11 @@
       pt: 'Qualquer contribuição faz a diferença. Podes transferir, pagar por referência ou usar PayPay. Depois envia o comprovativo pelo formulário ou WhatsApp.',
       en: 'Every contribution counts. You can transfer, pay by reference or use PayPay. Then send the receipt via the form or WhatsApp.'
     },
-    'sos.pay.account': { pt: 'Conta / Referência', en: 'Account / Reference' },
+    'sos.pay.account': { pt: 'Conta / Express', en: 'Account / Express' },
     'sos.pay.holder': { pt: 'Titular', en: 'Account holder' },
-    'sos.pay.iban': { pt: 'IBAN / KWIK', en: 'IBAN / KWIK' },
+    'sos.pay.iban': { pt: 'IBAN (Contribuição bancária)', en: 'IBAN (Bank contribution)' },
+    'sos.pay.iban.label': { pt: 'IBAN', en: 'IBAN' },
+    'sos.pay.kwik.title': { pt: 'KWIK', en: 'KWIK' },
     'sos.pay.kwik': { pt: 'Código KWIK (USD)', en: 'KWIK code (USD)' },
     'sos.pay.kwik.scan': {
       pt: 'Digitaliza o QR KWIK ou usa o código acima.',
