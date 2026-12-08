@@ -18,7 +18,7 @@ preview_id = "8c1cb8293aae4fc6bb0cb5e5d11e08e1"
 [[d1_databases]]
 binding = "DB"
 database_name = "wakanda-db"
-database_id = "REPLACE_WITH_D1_DATABASE_ID"
+database_id = "749f58e8-f40b-41c2-a4f0-40ed9cfe1d0e"
 migrations_dir = "migrations"
 
 # Secrets (CLI only — never commit):
