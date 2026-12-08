@@ -91,10 +91,10 @@ Benfica, Estrada Direita do BFA, frente ao condomínio Vila Vermont. Space and e
 ### `/sos` page structure
 
 1. Hero (`sos-antes-agora.jpg` background)
-2. **Como contribuir** — payment cards (left on desktop) + confirmation form (right, sticky)
-3. O que aconteceu (story + flyer image)
-4. Videos (muted autoplay + loop + controls): `sos-video.mp4`, `sos-william.mp4`
-5. Obrigado · Progresso (static bullets — edit as recovery advances)
+2. **Meta · Progresso · Comunidade** — meta 500M Kz / 3 meses, barra de progresso, valores sugeridos mensais, lista pública de doações
+3. **Como contribuir** — payment cards (left on desktop) + confirmation form (right, sticky)
+4. O que aconteceu (story + flyer image)
+5. Videos (muted autoplay + loop + controls): `sos-video.mp4`, `sos-william.mp4`
 6. Partilhar no WhatsApp (**share picker**, no gym number)
 
 ### Payments (official)
