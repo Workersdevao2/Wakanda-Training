@@ -2330,10 +2330,12 @@
       sessionStorage.setItem(AUTH_KEY, '1');
     }
 
+    // Optimistic UI: show shell immediately so hard refresh does not flash the login form
+    showShell();
+    loadAll();
+
     const check = await verifyPasswordWithWorker(pwd);
     if (check.ok) {
-      showShell();
-      loadAll();
       return;
     }
     // Only a real 401 (wrong password) should kill the session
@@ -2344,10 +2346,8 @@
       if (err) err.textContent = 'Sessão inválida — introduz a password correcta.';
       return;
     }
-    // Network / server blip on reload: keep the session open.
+    // Network / server blip on reload: keep the session open (already shown).
     // Inbox/publish may fail until the Worker responds; drafts still work offline.
-    showShell();
-    loadAll();
     toast(
       check.reason === 'network'
         ? 'Sessão restaurada (sem ligação ao servidor — tenta de novo em breve).'
