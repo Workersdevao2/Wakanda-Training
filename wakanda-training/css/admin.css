@@ -1107,3 +1107,35 @@ body.admin-body {
   padding: 0.2rem 0.4rem;
   font-size: 0.75rem;
 }
+
+/* Clients / Treinos (Búzios-parity flows) */
+.admin-modal--wide {
+  max-width: 560px;
+  width: min(560px, 100%);
+}
+.client-status.cancelado,
+.client-status.arquivado,
+.client-status.trash {
+  background: rgba(153, 153, 153, 0.2);
+  color: var(--admin-muted);
+}
+.clients-summary {
+  margin-bottom: 0.25rem;
+  color: var(--admin-muted);
+}
+.client-toolbar input[type="search"],
+.client-toolbar select,
+#training-client-search {
+  background: #0a0a0a;
+  border: 1px solid var(--admin-border);
+  border-radius: 8px;
+  color: var(--admin-text);
+  padding: 0.45rem 0.65rem;
+  font-size: 0.9rem;
+}
+.bulk-bar-clients {
+  background: #0a0a0a;
+}
+.client-card .client-select {
+  margin-top: 0.35rem;
+}

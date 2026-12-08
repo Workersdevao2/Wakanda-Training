@@ -12,6 +12,39 @@ Adapted from the reusable small e-commerce / brochure architecture.
 | Media + catalog | Cloudinary (`ogtzpc3v`) |
 | Orders | WhatsApp `+244 940 668 530` |
 
+
+
+## Clients + Treinos (D1)
+
+Operational data for **Clientes** and **Treinos** lives in Cloudflare **D1** (`wakanda-db`), same pattern as Búzios Health Club.
+
+| Layer | Tech |
+|-------|------|
+| Clients / trainings / sheets | D1 `wakanda-db` |
+| Inbox / submissions | KV `SUBMISSIONS` (unchanged this phase) |
+| Catalog / media | Cloudinary |
+
+### Setup
+
+```bash
+cd worker
+npx wrangler d1 create wakanda-db
+# paste database_id into wrangler.toml → [[d1_databases]]
+
+npx wrangler d1 migrations apply wakanda-db --remote
+npx wrangler deploy
+```
+
+Admin actions go through `POST /admin/data` with `{ password, action, data }`.
+
+Legacy KV members (`mem_*`) can be imported once via the admin button **Importar KV→D1**.
+
+### Staff flow (clients)
+
+1. **Clientes** — search, filters (activos / a expirar / expirados / lixeira), bulk WhatsApp/suspend/archive/delete, export CSV
+2. Create or convert from Inbox; pack, validity, classes remaining
+3. **Treinos** — pick day, **+ Treino**, attendance list; optional training sheet per client
+
 ## Cloudinary setup
 
 1. **Unsigned upload preset** (required for browser media uploads)

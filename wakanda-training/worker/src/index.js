@@ -1,5 +1,5 @@
 /**
- * Wakanda Training — Publish + Forms + Members Worker
+ * Wakanda Training — Publish + Forms + Clients (D1) Worker
  *
  * POST /publish              — admin password + catalog → Cloudinary + KV
  * GET  /catalog              — public latest catalog (KV, no CDN cache)
@@ -7,14 +7,16 @@
  * GET  /submissions          — admin password → list submissions
  * POST /submissions/status   — admin password + id + handled → update
  * POST /submissions/delete   — admin password + id → delete
- * GET  /members              — admin password → list members
- * POST /members              — admin password + member → create/update
- * POST /members/delete       — admin password + id → delete
- * POST /media/delete         — admin password + publicId + resourceType → Cloudinary destroy
+ * POST /admin/data           — admin: clients + trainings on D1 (password)
+ * GET  /members              — legacy KV members (prefer D1 via /admin/data)
+ * POST /members              — legacy KV create/update
+ * POST /members/delete       — legacy KV delete
+ * POST /media/delete         — admin password + publicId → Cloudinary destroy
  * GET  /health
  *
  * Secrets: ADMIN_PASSWORD, CLOUDINARY_*
- * KV binding: SUBMISSIONS  (also stores members under mem_* keys + catalog_latest)
+ * KV binding: SUBMISSIONS
+ * D1 binding: DB (wakanda-db) — clients, trainings, training_sheets, audit_log
  */
 
 const CORS_HEADERS = {
@@ -42,6 +44,7 @@ export default {
           ok: true,
           service: 'wakanda-publish',
           kv: !!env.SUBMISSIONS,
+          d1: !!env.DB,
           ts: new Date().toISOString()
         });
       }
@@ -71,7 +74,15 @@ export default {
         return handleDeleteSubmission(request, env);
       }
 
+      if (request.method === 'POST' && path === '/admin/data') {
+        return handleAdminData(request, env);
+      }
+
       if (request.method === 'GET' && path === '/members') {
+        // Prefer D1 when bound; fall back to KV for pre-migration installs
+        if (env.DB) {
+          return handleListMembersFromD1(request, env, url);
+        }
         return handleListMembers(request, env, url);
       }
 
@@ -617,4 +628,643 @@ function json(obj, status = 200) {
       ...CORS_HEADERS
     }
   });
+}
+
+
+/* ========================================================================
+ * D1 clients + trainings (Búzios-parity operational layer)
+ * ======================================================================== */
+
+function ageFromBirthDateISO(iso) {
+  if (!iso || !/^\d{4}-\d{2}-\d{2}$/.test(String(iso))) return null;
+  const parts = String(iso).split('-').map(Number);
+  const y = parts[0], m = parts[1], day = parts[2];
+  if (!y || !m || !day) return null;
+  const today = new Date();
+  let age = today.getFullYear() - y;
+  const md = today.getMonth() + 1;
+  const dd = today.getDate();
+  if (md < m || (md === m && dd < day)) age -= 1;
+  if (age < 0 || age > 120) return null;
+  return age;
+}
+
+function clientToRow(c) {
+  const now = new Date().toISOString();
+  let documents_json = null;
+  try {
+    const docsPayload = {
+      attachments: Array.isArray(c.attachments) ? c.attachments : [],
+      documents: c.documents && typeof c.documents === 'object' ? c.documents : null,
+      paymentProof: c.paymentProof || null,
+      birthDate: c.birthDate || null,
+      historyNotes: Array.isArray(c.historyNotes) ? c.historyNotes : [],
+      goals: c.goals ? String(c.goals) : '',
+      medicalConditions: c.medicalConditions ? String(c.medicalConditions) : ''
+    };
+    const has =
+      (docsPayload.attachments && docsPayload.attachments.length) ||
+      (docsPayload.documents && Object.keys(docsPayload.documents).length) ||
+      docsPayload.paymentProof ||
+      docsPayload.birthDate ||
+      (docsPayload.historyNotes && docsPayload.historyNotes.length) ||
+      docsPayload.goals ||
+      docsPayload.medicalConditions;
+    if (has) documents_json = JSON.stringify(docsPayload);
+    else if (c.documents_json != null) {
+      documents_json = typeof c.documents_json === 'string' ? c.documents_json : JSON.stringify(c.documents_json);
+    }
+  } catch (_) {
+    documents_json = null;
+  }
+
+  // Accept both Búzios-style and legacy Wakanda KV field names
+  const name = c.name || c.nome || '';
+  const phone = c.phone || c.telefone || null;
+  const planStart = c.planStart || c.startDate || null;
+  const planEnd = c.planEnd || c.endDate || null;
+  const planName = c.planName || c.pack || null;
+  const membershipStatus = c.membershipStatus || c.status || null;
+  const classesTotal = c.classesTotal != null ? Number(c.classesTotal) : (c.classes_total != null ? Number(c.classes_total) : null);
+  const classesUsed = c.classesUsed != null ? Number(c.classesUsed) : (c.classes_used != null ? Number(c.classes_used) : 0);
+  const taxaPaga = c.taxaPaga != null ? (c.taxaPaga ? 1 : 0) : (c.taxa_paga ? 1 : 0);
+
+  return {
+    id: String(c.id),
+    member_number: c.memberNumber != null ? Number(c.memberNumber) : null,
+    name,
+    phone,
+    email: c.email || null,
+    area: c.area || null,
+    age: c.age != null && c.age !== '' ? Number(c.age) : null,
+    schedule: c.schedule != null ? (typeof c.schedule === 'string' ? c.schedule : JSON.stringify(c.schedule)) : null,
+    has_card: c.hasCard != null ? String(c.hasCard) : null,
+    plan_id: c.planId || null,
+    plan_name: planName,
+    price: c.price != null && c.price !== '' ? Number(c.price) : null,
+    billing_cycle: c.billingCycle || null,
+    plan_start: planStart,
+    plan_end: planEnd,
+    membership_status: membershipStatus,
+    billing_status: c.billingStatus || null,
+    last_payment_at: c.lastPaymentAt || null,
+    payments_json: c.payments ? JSON.stringify(c.payments) : null,
+    notes: c.notes || null,
+    emergency_name: c.emergencyName || null,
+    emergency_phone: c.emergencyPhone || null,
+    from_import: c.fromImport ? 1 : 0,
+    from_submission: c.fromSubmission || c.sourceSubmissionId || null,
+    created_at: c.createdAt || now,
+    updated_at: now,
+    tipo: c.tipo || null,
+    modalidade: c.modalidade || null,
+    pack: c.pack || planName || null,
+    classes_total: classesTotal,
+    classes_used: classesUsed,
+    taxa_paga: taxaPaga,
+    photo_url: c.photoUrl || c.photo_url || null,
+    documents_json
+  };
+}
+
+function rowToClient(r) {
+  if (!r) return null;
+  let payments = [];
+  try { payments = r.payments_json ? JSON.parse(r.payments_json) : []; } catch (_) {}
+  let schedule = r.schedule;
+  try { if (schedule && String(schedule).charAt(0) === '[') schedule = JSON.parse(schedule); } catch (_) {}
+
+  let attachments = null, documents = null, paymentProof = null, birthDate = null;
+  let historyNotes = [], goals = '', medicalConditions = '';
+  try {
+    if (r.documents_json) {
+      const parsed = typeof r.documents_json === 'string' ? JSON.parse(r.documents_json) : r.documents_json;
+      if (parsed && typeof parsed === 'object') {
+        if (Array.isArray(parsed.attachments)) attachments = parsed.attachments;
+        else if (Array.isArray(parsed)) attachments = parsed;
+        if (parsed.documents && typeof parsed.documents === 'object') documents = parsed.documents;
+        if (parsed.paymentProof) paymentProof = parsed.paymentProof;
+        if (parsed.birthDate) birthDate = parsed.birthDate;
+        if (Array.isArray(parsed.historyNotes)) historyNotes = parsed.historyNotes;
+        if (parsed.goals) goals = String(parsed.goals);
+        if (parsed.medicalConditions) medicalConditions = String(parsed.medicalConditions);
+      }
+    }
+  } catch (_) {}
+
+  const client = {
+    id: r.id,
+    memberNumber: r.member_number,
+    name: r.name,
+    nome: r.name, // legacy alias for older admin UI
+    phone: r.phone,
+    telefone: r.phone,
+    email: r.email,
+    area: r.area,
+    age: r.age != null ? r.age : ageFromBirthDateISO(birthDate),
+    birthDate,
+    schedule,
+    hasCard: r.has_card,
+    planId: r.plan_id,
+    planName: r.plan_name,
+    pack: r.pack || r.plan_name,
+    price: r.price,
+    billingCycle: r.billing_cycle,
+    planStart: r.plan_start,
+    planEnd: r.plan_end,
+    startDate: r.plan_start,
+    endDate: r.plan_end,
+    membershipStatus: r.membership_status,
+    status: r.membership_status,
+    billingStatus: r.billing_status,
+    lastPaymentAt: r.last_payment_at,
+    payments,
+    notes: r.notes,
+    emergencyName: r.emergency_name,
+    emergencyPhone: r.emergency_phone,
+    fromImport: !!r.from_import,
+    fromSubmission: r.from_submission,
+    sourceSubmissionId: r.from_submission,
+    createdAt: r.created_at,
+    updatedAt: r.updated_at,
+    deletedAt: r.deleted_at || null,
+    photoUrl: r.photo_url || null,
+    accountStatus: r.account_status || null,
+    lastLoginAt: r.last_login_at || null,
+    tipo: r.tipo || null,
+    modalidade: r.modalidade || null,
+    classesTotal: r.classes_total != null ? r.classes_total : null,
+    classesUsed: r.classes_used != null ? r.classes_used : 0,
+    taxaPaga: !!r.taxa_paga,
+    attachments,
+    documents,
+    paymentProof,
+    historyNotes,
+    goals,
+    medicalConditions
+  };
+  client.computedStatus = memberStatusFromDates({
+    status: client.membershipStatus,
+    startDate: client.planStart,
+    endDate: client.planEnd
+  });
+  return client;
+}
+
+function trainingRowFromDb(r) {
+  if (!r) return null;
+  return {
+    id: r.id,
+    clientId: r.client_id,
+    trainedAt: r.trained_at,
+    trainedDate: r.trained_date,
+    recordedBy: r.recorded_by || null,
+    note: r.note || null,
+    createdAt: r.created_at || null
+  };
+}
+
+async function d1ListClients(env) {
+  const res = await env.DB.prepare(
+    `SELECT id, member_number, name, phone, email, area, age, schedule, has_card,
+            plan_id, plan_name, price, billing_cycle, plan_start, plan_end,
+            membership_status, billing_status, last_payment_at, payments_json,
+            notes, emergency_name, emergency_phone, from_import, from_submission,
+            created_at, updated_at, deleted_at, photo_url, account_status,
+            last_login_at, documents_json, tipo, modalidade, pack,
+            classes_total, classes_used, taxa_paga
+     FROM clients`
+  ).all();
+  return (res.results || []).map(rowToClient);
+}
+
+function d1ClientUpsertStmt(env, c) {
+  const r = clientToRow(c);
+  return env.DB.prepare(
+    `INSERT INTO clients (
+      id, member_number, name, phone, email, area, age, schedule, has_card,
+      plan_id, plan_name, price, billing_cycle, plan_start, plan_end,
+      membership_status, billing_status, last_payment_at, payments_json, notes,
+      emergency_name, emergency_phone, from_import, from_submission, created_at, updated_at,
+      photo_url, documents_json, tipo, modalidade, pack, classes_total, classes_used, taxa_paga
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    ON CONFLICT(id) DO UPDATE SET
+      member_number=excluded.member_number,
+      name=excluded.name,
+      phone=excluded.phone,
+      email=excluded.email,
+      area=excluded.area,
+      age=excluded.age,
+      schedule=excluded.schedule,
+      has_card=excluded.has_card,
+      plan_id=excluded.plan_id,
+      plan_name=excluded.plan_name,
+      price=excluded.price,
+      billing_cycle=excluded.billing_cycle,
+      plan_start=excluded.plan_start,
+      plan_end=excluded.plan_end,
+      membership_status=excluded.membership_status,
+      billing_status=excluded.billing_status,
+      last_payment_at=excluded.last_payment_at,
+      payments_json=excluded.payments_json,
+      notes=excluded.notes,
+      emergency_name=excluded.emergency_name,
+      emergency_phone=excluded.emergency_phone,
+      from_import=excluded.from_import,
+      from_submission=excluded.from_submission,
+      updated_at=excluded.updated_at,
+      photo_url=excluded.photo_url,
+      documents_json=excluded.documents_json,
+      tipo=excluded.tipo,
+      modalidade=excluded.modalidade,
+      pack=excluded.pack,
+      classes_total=excluded.classes_total,
+      classes_used=excluded.classes_used,
+      taxa_paga=excluded.taxa_paga`
+  ).bind(
+    r.id, r.member_number, r.name, r.phone, r.email, r.area, r.age, r.schedule, r.has_card,
+    r.plan_id, r.plan_name, r.price, r.billing_cycle, r.plan_start, r.plan_end,
+    r.membership_status, r.billing_status, r.last_payment_at, r.payments_json, r.notes,
+    r.emergency_name, r.emergency_phone, r.from_import, r.from_submission, r.created_at, r.updated_at,
+    r.photo_url, r.documents_json, r.tipo, r.modalidade, r.pack, r.classes_total, r.classes_used, r.taxa_paga
+  );
+}
+
+async function d1UpsertClient(env, c) {
+  await d1ClientUpsertStmt(env, c).run();
+}
+
+async function d1Audit(env, action, entity, entityId, detail, actor) {
+  if (!env.DB) return;
+  try {
+    const at = new Date().toISOString();
+    const who = actor ? '[' + String(actor).slice(0, 60) + '] ' : '';
+    const fullDetail = (who + String(detail || '')).slice(0, 400);
+    await env.DB.prepare(
+      'INSERT INTO audit_log (at, action, entity, entity_id, detail) VALUES (?, ?, ?, ?, ?)'
+    ).bind(at, String(action || ''), String(entity || ''), String(entityId || ''), fullDetail).run();
+  } catch (e) {
+    console.error('audit_log insert failed', e && e.message);
+  }
+}
+
+async function d1TrashClient(env, clientId) {
+  const id = String(clientId);
+  const now = new Date().toISOString();
+  await env.DB.prepare(`UPDATE clients SET deleted_at = ?, updated_at = ? WHERE id = ?`).bind(now, now, id).run();
+  await d1Audit(env, 'trash_client', 'client', id, 'trash');
+}
+
+async function d1RestoreClient(env, clientId) {
+  const id = String(clientId);
+  const now = new Date().toISOString();
+  await env.DB.prepare(`UPDATE clients SET deleted_at = NULL, updated_at = ? WHERE id = ?`).bind(now, id).run();
+  await d1Audit(env, 'restore_client', 'client', id, 'restore');
+}
+
+async function d1ArchiveClient(env, clientId) {
+  const id = String(clientId);
+  const now = new Date().toISOString();
+  await env.DB.prepare(
+    `UPDATE clients SET membership_status = 'arquivado', updated_at = ? WHERE id = ?`
+  ).bind(now, id).run();
+  await d1Audit(env, 'archive_client', 'client', id, 'archive');
+}
+
+async function d1HardDeleteClient(env, clientId) {
+  const id = String(clientId);
+  await env.DB.prepare('DELETE FROM clients WHERE id = ?').bind(id).run();
+  await d1Audit(env, 'delete_client', 'client', id, 'purge');
+}
+
+async function d1NextMemberNumber(env) {
+  const row = await env.DB.prepare(
+    'SELECT MAX(member_number) AS m FROM clients'
+  ).first();
+  const m = row && row.m != null ? Number(row.m) : 0;
+  return (Number.isFinite(m) ? m : 0) + 1;
+}
+
+async function d1AddTraining(env, opts) {
+  const id = opts.id || ('tr_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7));
+  const clientId = String(opts.clientId || '');
+  if (!clientId) throw new Error('clientId required');
+  const trainedDate = String(opts.trainedDate || opts.date || '').slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(trainedDate)) throw new Error('trainedDate required YYYY-MM-DD');
+  const trainedAt = opts.trainedAt || (trainedDate + 'T12:00:00.000Z');
+  const now = new Date().toISOString();
+  await env.DB.prepare(
+    `INSERT INTO trainings (id, client_id, trained_at, trained_date, recorded_by, note, created_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?)`
+  ).bind(
+    id,
+    clientId,
+    trainedAt,
+    trainedDate,
+    opts.recordedBy ? String(opts.recordedBy).slice(0, 80) : null,
+    opts.note ? String(opts.note).slice(0, 500) : null,
+    now
+  ).run();
+
+  // Increment classes_used when client has a classes pack
+  try {
+    await env.DB.prepare(
+      `UPDATE clients SET classes_used = COALESCE(classes_used, 0) + 1, updated_at = ?
+       WHERE id = ? AND classes_total IS NOT NULL`
+    ).bind(now, clientId).run();
+  } catch (_) {}
+
+  await d1Audit(env, 'add_training', 'training', id, clientId + ' @ ' + trainedDate, opts.recordedBy);
+  return { id, clientId, trainedAt, trainedDate, recordedBy: opts.recordedBy || null, note: opts.note || null, createdAt: now };
+}
+
+async function d1DeleteTraining(env, id) {
+  const row = await env.DB.prepare('SELECT client_id FROM trainings WHERE id = ?').bind(String(id)).first();
+  await env.DB.prepare('DELETE FROM trainings WHERE id = ?').bind(String(id)).run();
+  if (row && row.client_id) {
+    try {
+      await env.DB.prepare(
+        `UPDATE clients SET classes_used = CASE WHEN COALESCE(classes_used, 0) > 0 THEN classes_used - 1 ELSE 0 END, updated_at = ?
+         WHERE id = ? AND classes_total IS NOT NULL`
+      ).bind(new Date().toISOString(), row.client_id).run();
+    } catch (_) {}
+  }
+  await d1Audit(env, 'delete_training', 'training', String(id), row ? row.client_id : '');
+}
+
+async function d1UpdateTraining(env, opts) {
+  const id = String(opts.id || '');
+  if (!id) throw new Error('id required');
+  const sets = [];
+  const binds = [];
+  if (opts.note != null) { sets.push('note = ?'); binds.push(String(opts.note).slice(0, 500)); }
+  if (opts.trainedDate) {
+    const d = String(opts.trainedDate).slice(0, 10);
+    sets.push('trained_date = ?'); binds.push(d);
+    if (opts.trainedAt) { sets.push('trained_at = ?'); binds.push(String(opts.trainedAt)); }
+  } else if (opts.trainedAt) {
+    sets.push('trained_at = ?'); binds.push(String(opts.trainedAt));
+  }
+  if (opts.recordedBy != null) { sets.push('recorded_by = ?'); binds.push(String(opts.recordedBy).slice(0, 80)); }
+  if (!sets.length) return;
+  binds.push(id);
+  await env.DB.prepare(`UPDATE trainings SET ${sets.join(', ')} WHERE id = ?`).bind(...binds).run();
+}
+
+async function d1ListTrainings(env, opts) {
+  const limit = Math.min(Math.max(parseInt(opts && opts.limit, 10) || 100, 1), 500);
+  const clientId = opts && opts.clientId ? String(opts.clientId) : '';
+  const date = opts && opts.date ? String(opts.date).slice(0, 10) : '';
+  const month = opts && opts.month ? String(opts.month).slice(0, 7) : '';
+
+  let sql = 'SELECT id, client_id, trained_at, trained_date, recorded_by, note, created_at FROM trainings';
+  const binds = [];
+  const where = [];
+  if (clientId) { where.push('client_id = ?'); binds.push(clientId); }
+  if (date) { where.push('trained_date = ?'); binds.push(date); }
+  else if (month) {
+    where.push('trained_date >= ? AND trained_date < ?');
+    binds.push(month + '-01');
+    const [y, m] = month.split('-').map(Number);
+    const nm = m === 12 ? (y + 1) + '-01-01' : y + '-' + String(m + 1).padStart(2, '0') + '-01';
+    binds.push(nm);
+  }
+  if (where.length) sql += ' WHERE ' + where.join(' AND ');
+  sql += ' ORDER BY trained_at DESC LIMIT ?';
+  binds.push(limit);
+  const { results } = await env.DB.prepare(sql).bind(...binds).all();
+  return { trainings: (results || []).map(trainingRowFromDb) };
+}
+
+async function d1TrainingsSummary(env, date, month) {
+  const dayRes = await env.DB.prepare(
+    'SELECT client_id, COUNT(*) AS n FROM trainings WHERE trained_date = ? GROUP BY client_id'
+  ).bind(date).all();
+  const [y, m] = month.split('-').map(Number);
+  const nm = m === 12 ? (y + 1) + '-01-01' : y + '-' + String(m + 1).padStart(2, '0') + '-01';
+  const monthRes = await env.DB.prepare(
+    'SELECT client_id, COUNT(*) AS n FROM trainings WHERE trained_date >= ? AND trained_date < ? GROUP BY client_id'
+  ).bind(month + '-01', nm).all();
+
+  const todayByClient = {};
+  let todayTotal = 0;
+  for (const r of dayRes.results || []) {
+    const n = Number(r.n) || 0;
+    todayByClient[r.client_id] = n;
+    todayTotal += n;
+  }
+  const monthByClient = {};
+  let monthTotal = 0;
+  for (const r of monthRes.results || []) {
+    const n = Number(r.n) || 0;
+    monthByClient[r.client_id] = n;
+    monthTotal += n;
+  }
+  const { results: daySessions } = await env.DB.prepare(
+    `SELECT id, client_id, trained_at, trained_date, recorded_by, note, created_at
+     FROM trainings WHERE trained_date = ? ORDER BY trained_at DESC LIMIT 300`
+  ).bind(date).all();
+
+  return {
+    todayByClient,
+    monthByClient,
+    todayTotal,
+    monthTotal,
+    daySessions: (daySessions || []).map(trainingRowFromDb)
+  };
+}
+
+async function d1GetTrainingSheet(env, clientId) {
+  const row = await env.DB.prepare(
+    'SELECT client_id, data_json, updated_at, updated_by FROM training_sheets WHERE client_id = ?'
+  ).bind(String(clientId)).first();
+  if (!row) return { clientId: String(clientId), data: {}, updatedAt: null, updatedBy: null };
+  let data = {};
+  try { data = row.data_json ? JSON.parse(row.data_json) : {}; } catch (_) {}
+  return { clientId: row.client_id, data, updatedAt: row.updated_at, updatedBy: row.updated_by };
+}
+
+async function d1SaveTrainingSheet(env, clientId, data, updatedBy) {
+  const now = new Date().toISOString();
+  const jsonStr = JSON.stringify(data && typeof data === 'object' ? data : {});
+  await env.DB.prepare(
+    `INSERT INTO training_sheets (client_id, data_json, updated_at, updated_by)
+     VALUES (?, ?, ?, ?)
+     ON CONFLICT(client_id) DO UPDATE SET data_json=excluded.data_json, updated_at=excluded.updated_at, updated_by=excluded.updated_by`
+  ).bind(String(clientId), jsonStr, now, updatedBy ? String(updatedBy).slice(0, 80) : null).run();
+  return { clientId: String(clientId), data: data || {}, updatedAt: now, updatedBy: updatedBy || null };
+}
+
+async function d1ImportMembersFromKv(env) {
+  if (!env.SUBMISSIONS) return { imported: 0, skipped: 0, errors: [] };
+  const listed = await env.SUBMISSIONS.list({ prefix: 'mem_', limit: 1000 });
+  let imported = 0, skipped = 0;
+  const errors = [];
+  for (const key of listed.keys || []) {
+    try {
+      const raw = await env.SUBMISSIONS.get(key.name);
+      if (!raw) { skipped++; continue; }
+      const m = JSON.parse(raw);
+      const id = m.id || key.name;
+      // Map KV member → D1 client shape
+      const client = {
+        id,
+        name: m.nome || m.name || '',
+        phone: m.telefone || m.phone || null,
+        email: m.email || null,
+        tipo: m.tipo || null,
+        modalidade: m.modalidade || null,
+        pack: m.pack || null,
+        planName: m.pack || m.planName || null,
+        planStart: m.startDate || m.planStart || null,
+        planEnd: m.endDate || m.planEnd || null,
+        membershipStatus: m.status || m.membershipStatus || 'activo',
+        classesTotal: m.classesTotal != null ? m.classesTotal : null,
+        classesUsed: m.classesUsed != null ? m.classesUsed : 0,
+        taxaPaga: !!m.taxaPaga,
+        notes: m.notes || null,
+        fromSubmission: m.sourceSubmissionId || null,
+        createdAt: m.createdAt || new Date().toISOString()
+      };
+      if (!client.name) { skipped++; continue; }
+      await d1UpsertClient(env, client);
+      imported++;
+    } catch (e) {
+      errors.push({ key: key.name, error: (e && e.message) || String(e) });
+    }
+  }
+  await d1Audit(env, 'import_kv_members', 'system', '', 'imported=' + imported);
+  return { imported, skipped, errors: errors.slice(0, 20) };
+}
+
+async function handleListMembersFromD1(request, env, url) {
+  const password = (url.searchParams.get('password') || '').trim();
+  const auth = checkPassword(env, password);
+  if (!auth.ok) return json({ error: auth.error }, auth.status);
+  try {
+    const all = await d1ListClients(env);
+    const items = all.filter((c) => !c.deletedAt);
+    return json({
+      ok: true,
+      count: items.length,
+      active: items.filter((m) => m.computedStatus === 'activo' || m.computedStatus === 'a_expirar').length,
+      members: items,
+      source: 'd1'
+    });
+  } catch (e) {
+    return json({ error: 'D1 read failed: ' + (e && e.message) }, 500);
+  }
+}
+
+async function handleAdminData(request, env) {
+  const body = await request.json().catch(() => null);
+  if (!body) return json({ error: 'Invalid body' }, 400);
+  const { password, action, data } = body;
+  const adminName = String((body && body.adminName) || (data && data.adminName) || '').trim().slice(0, 80);
+  const auth = checkPassword(env, (password || '').trim());
+  if (!auth.ok) return json({ error: auth.error }, auth.status);
+
+  if (!env.DB) {
+    return json({ error: 'D1 not configured — create wakanda-db and set database_id in wrangler.toml' }, 503);
+  }
+
+  try {
+    if (action === 'auth') {
+      return json({ ok: true });
+    }
+
+    if (action === 'd1_get_clients' || action === 'list_clients') {
+      const clients = await d1ListClients(env);
+      return json({ ok: true, clients });
+    }
+
+    if (action === 'update_client' && data && data.id) {
+      const clean = Object.assign({}, data);
+      delete clean._daysLeft;
+      delete clean._expiringSoon;
+      delete clean._expired;
+      delete clean.computedStatus;
+      if (clean.memberNumber == null && clean.member_number == null) {
+        // assign member number on first save if missing
+        const existing = await env.DB.prepare('SELECT member_number FROM clients WHERE id = ?').bind(String(data.id)).first();
+        if (!existing || existing.member_number == null) {
+          clean.memberNumber = await d1NextMemberNumber(env);
+        }
+      }
+      const saved = Object.assign({}, clean, { id: String(data.id) });
+      await d1UpsertClient(env, saved);
+      await d1Audit(env, 'save_client', 'client', String(data.id), saved.name || saved.nome || '', adminName);
+      const refreshed = (await d1ListClients(env)).find((c) => c.id === String(data.id));
+      return json({ ok: true, client: refreshed || saved });
+    }
+
+    if (action === 'delete_client' && data && data.id) {
+      const hard = !!data.hard;
+      const purge = !!data.purge;
+      if (purge) await d1HardDeleteClient(env, data.id);
+      else if (hard) await d1TrashClient(env, data.id);
+      else await d1ArchiveClient(env, data.id);
+      return json({ ok: true });
+    }
+
+    if (action === 'restore_client' && data && data.id) {
+      await d1RestoreClient(env, data.id);
+      return json({ ok: true });
+    }
+
+    if (action === 'add_training') {
+      const t = await d1AddTraining(env, Object.assign({}, data || {}, { recordedBy: (data && data.recordedBy) || adminName }));
+      return json({ ok: true, training: t });
+    }
+
+    if (action === 'delete_training' && data && data.id) {
+      await d1DeleteTraining(env, data.id);
+      return json({ ok: true });
+    }
+
+    if (action === 'update_training' && data && data.id) {
+      await d1UpdateTraining(env, data);
+      return json({ ok: true });
+    }
+
+    if (action === 'list_trainings') {
+      const result = await d1ListTrainings(env, data || body);
+      return json({ ok: true, ...result });
+    }
+
+    if (action === 'trainings_summary') {
+      const date = String((data && data.date) || body.date || new Date().toISOString().slice(0, 10)).slice(0, 10);
+      const month = String((data && data.month) || body.month || date.slice(0, 7)).slice(0, 7);
+      const summary = await d1TrainingsSummary(env, date, month);
+      return json({ ok: true, ...summary, date, month });
+    }
+
+    if (action === 'get_training_sheet' && data && data.clientId) {
+      const sheet = await d1GetTrainingSheet(env, data.clientId);
+      return json({ ok: true, sheet });
+    }
+
+    if (action === 'save_training_sheet' && data && data.clientId) {
+      const sheet = await d1SaveTrainingSheet(env, data.clientId, data.data || {}, adminName);
+      return json({ ok: true, sheet });
+    }
+
+    if (action === 'import_members_from_kv') {
+      const result = await d1ImportMembersFromKv(env);
+      return json({ ok: true, ...result });
+    }
+
+    if (action === 'get_client_history' && data && data.clientId) {
+      const res = await env.DB.prepare(
+        `SELECT id, at, action, entity, entity_id, detail FROM audit_log
+         WHERE entity_id = ? ORDER BY id DESC LIMIT 100`
+      ).bind(String(data.clientId)).all();
+      return json({ ok: true, history: res.results || [] });
+    }
+
+    return json({ error: 'Unknown action: ' + (action || '') }, 400);
+  } catch (e) {
+    console.error('handleAdminData', e);
+    return json({ error: (e && e.message) || 'Server error' }, 500);
+  }
 }

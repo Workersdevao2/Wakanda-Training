@@ -5,17 +5,23 @@ compatibility_date = "2024-09-23"
 workers_dev = true
 preview_urls = true
 
-# KV for form submissions (inscrição, contacto, perguntas)
-# Create once: npx wrangler kv namespace create SUBMISSIONS
-# Then paste the id below, or run:
-#   npx wrangler kv namespace create SUBMISSIONS
-# and update binding id.
+# KV for form submissions (inscrição, contacto, perguntas, doacao)
 [[kv_namespaces]]
 binding = "SUBMISSIONS"
 id = "8c1cb8293aae4fc6bb0cb5e5d11e08e1"
 preview_id = "8c1cb8293aae4fc6bb0cb5e5d11e08e1"
 
-# Secrets (set via CLI — never commit):
+# D1 — clients + trainings (same model as Búzios)
+# Create once:  npx wrangler d1 create wakanda-db
+# Then paste database_id below and:
+#   npx wrangler d1 migrations apply wakanda-db --remote
+[[d1_databases]]
+binding = "DB"
+database_name = "wakanda-db"
+database_id = "REPLACE_WITH_D1_DATABASE_ID"
+migrations_dir = "migrations"
+
+# Secrets (CLI only — never commit):
 #   npx wrangler secret put ADMIN_PASSWORD
 #   npx wrangler secret put CLOUDINARY_CLOUD_NAME
 #   npx wrangler secret put CLOUDINARY_API_KEY

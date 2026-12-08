@@ -7,6 +7,7 @@
 
   // ---------- CONFIG (edit after Worker deploy) ----------
   const API_BASE = 'https://wakanda-publish.workersdevao.workers.dev';
+  const ADMIN_DATA_URL = API_BASE + '/admin/data';
   const PUBLISH_URL = API_BASE + '/publish';
   const CATALOG_API = API_BASE + '/catalog'; // KV-backed (not Cloudinary CDN)
   const CLOUD_NAME = 'ogtzpc3v';
@@ -105,6 +106,13 @@
   let inboxFilter = 'open';
   let members = [];
   let clientFilter = 'all';
+  let clientSearch = '';
+  let clientSort = 'priority';
+  let selectedClientIds = new Set();
+  let trainingDate = new Date().toISOString().slice(0, 10);
+  let trainingsSummary = null;
+  let trainingSearch = '';
+
   let editingMemberId = null;
 
   // ---------- DOM helpers ----------
@@ -450,6 +458,7 @@
     const panel = $('#panel-' + name);
     if (panel) panel.classList.add('active');
     if (name === 'clients') loadMembers();
+    if (name === 'trainings') loadTrainings();
     if (name === 'inbox') loadInbox();
   }
 
@@ -2052,9 +2061,42 @@
       expirado: 'Expirado',
       esgotado: 'Esgotado',
       pausado: 'Pausado',
-      cancelado: 'Cancelado'
+      cancelado: 'Cancelado',
+      arquivado: 'Arquivado',
+      trash: 'Lixeira'
     };
     return map[st] || st || '—';
+  }
+
+
+  async function adminData(action, data) {
+    const pwd = ensureAdminPassword();
+    if (!pwd) throw new Error('Sem password');
+    const res = await fetch(ADMIN_DATA_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ password: pwd, action, data, adminName: 'staff' })
+    });
+    const json = await res.json().catch(() => ({}));
+    if (res.status === 401) {
+      forceReLogin('Password incorrecta — entra de novo.');
+      throw new Error('Unauthorized');
+    }
+    if (!res.ok) throw new Error(json.error || 'Pedido falhou');
+    return json;
+  }
+
+  function clientDisplayName(m) {
+    return m.nome || m.name || '—';
+  }
+  function clientPhone(m) {
+    return m.telefone || m.phone || '';
+  }
+  function clientEndDate(m) {
+    return m.endDate || m.planEnd || '';
+  }
+  function clientStartDate(m) {
+    return m.startDate || m.planStart || '';
   }
 
   async function loadMembers() {
@@ -2065,75 +2107,189 @@
       return;
     }
     try {
-      const res = await fetch(
-        API_BASE + '/members?password=' + encodeURIComponent(pwd),
-        { cache: 'no-store' }
-      );
-      const data = await res.json();
-      if (!res.ok) {
-        if (res.status === 401) {
-          forceReLogin('Password incorrecta — entra de novo.');
-          return;
+      // Prefer D1 via /admin/data; fall back to legacy /members
+      let data;
+      try {
+        data = await adminData('d1_get_clients');
+        members = (data.clients || []).map((m) => {
+          m.computedStatus = m.computedStatus || memberComputedStatus(m);
+          return m;
+        });
+      } catch (e) {
+        if (String(e.message || '').includes('D1 not configured')) {
+          const res = await fetch(API_BASE + '/members?password=' + encodeURIComponent(pwd), { cache: 'no-store' });
+          data = await res.json();
+          if (!res.ok) throw new Error(data.error || 'Falha');
+          members = data.members || [];
+        } else {
+          throw e;
         }
-        toast(data.error || 'Falha ao carregar clientes', 'error');
-        return;
       }
-      members = data.members || [];
       renderMembers();
       renderDashboard();
     } catch (e) {
-      toast('Erro de rede (clientes): ' + e.message, 'error');
+      if (e.message === 'Unauthorized') return;
+      toast('Erro clientes: ' + e.message, 'error');
     }
+  }
+
+  function memberComputedStatus(m) {
+    if (m.deletedAt) return 'trash';
+    const st = m.membershipStatus || m.status || '';
+    if (st === 'pausado' || st === 'cancelado' || st === 'arquivado') return st;
+    const end = clientEndDate(m);
+    if (!end) return st || 'activo';
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const endD = new Date(end + 'T00:00:00');
+    const days = Math.round((endD - today) / 86400000);
+    if (days < 0) return 'expirado';
+    if (days <= 7) return 'a_expirar';
+    return st || 'activo';
+  }
+
+  function filteredMembers() {
+    let rows = members.slice();
+    if (clientFilter === 'trash') {
+      rows = rows.filter((m) => m.deletedAt);
+    } else {
+      rows = rows.filter((m) => !m.deletedAt);
+      if (clientFilter !== 'all') {
+        rows = rows.filter((m) => (m.computedStatus || memberComputedStatus(m)) === clientFilter);
+      }
+    }
+    if (clientSearch) {
+      const q = clientSearch.toLowerCase();
+      rows = rows.filter((m) => {
+        const name = clientDisplayName(m).toLowerCase();
+        const phone = clientPhone(m).toLowerCase();
+        return name.includes(q) || phone.includes(q);
+      });
+    }
+    if (clientSort === 'name') {
+      rows.sort((a, b) => clientDisplayName(a).localeCompare(clientDisplayName(b), 'pt'));
+    } else if (clientSort === 'planEnd') {
+      rows.sort((a, b) => (clientEndDate(a) || '9999').localeCompare(clientEndDate(b) || '9999'));
+    } else if (clientSort === 'recent') {
+      rows.sort((a, b) => (b.updatedAt || b.createdAt || '').localeCompare(a.updatedAt || a.createdAt || ''));
+    } else {
+      // priority: a_expirar, expirado, then name
+      const rank = (m) => {
+        const s = m.computedStatus || memberComputedStatus(m);
+        if (s === 'a_expirar') return 0;
+        if (s === 'expirado') return 1;
+        if (s === 'activo') return 2;
+        return 3;
+      };
+      rows.sort((a, b) => rank(a) - rank(b) || clientDisplayName(a).localeCompare(clientDisplayName(b), 'pt'));
+    }
+    return rows;
+  }
+
+  function renderClientsSummary() {
+    const el = $('#clients-summary');
+    if (!el) return;
+    const live = members.filter((m) => !m.deletedAt);
+    const counts = { activo: 0, a_expirar: 0, expirado: 0, pausado: 0, arquivado: 0 };
+    live.forEach((m) => {
+      const s = m.computedStatus || memberComputedStatus(m);
+      if (counts[s] != null) counts[s]++;
+    });
+    const trash = members.filter((m) => m.deletedAt).length;
+    el.innerHTML =
+      '<div class="clients-summary-inner" style="display:flex;gap:0.75rem;flex-wrap:wrap;font-size:0.85rem;">' +
+      '<span><strong>' + live.length + '</strong> total</span>' +
+      '<span><strong>' + counts.activo + '</strong> activos</span>' +
+      '<span><strong>' + counts.a_expirar + '</strong> a expirar</span>' +
+      '<span><strong>' + counts.expirado + '</strong> expirados</span>' +
+      (trash ? '<span><strong>' + trash + '</strong> na lixeira</span>' : '') +
+      '</div>';
   }
 
   function renderMembers() {
     const list = $('#clients-list');
     if (!list) return;
+    renderClientsSummary();
 
-    let rows = members;
-    if (clientFilter !== 'all') {
-      rows = rows.filter((m) => (m.computedStatus || m.status) === clientFilter);
-    }
+    const restoreBtn = $('#bulk-restore-btn');
+    if (restoreBtn) restoreBtn.style.display = clientFilter === 'trash' ? '' : 'none';
 
+    const rows = filteredMembers();
     if (!rows.length) {
       list.innerHTML = '<p class="text-muted">Nenhum cliente neste filtro.</p>';
+      updateBulkBar();
       return;
     }
 
     list.innerHTML = rows
       .map((m) => {
-        const st = m.computedStatus || m.status || 'activo';
+        const st = m.computedStatus || memberComputedStatus(m);
         const classesInfo =
           m.classesTotal != null
-            ? `${m.classesUsed || 0} / ${m.classesTotal}`
+            ? (m.classesUsed || 0) + ' / ' + m.classesTotal
             : '—';
         const period =
-          m.startDate || m.endDate
-            ? `${m.startDate || '?'} → ${m.endDate || '?'}`
+          clientStartDate(m) || clientEndDate(m)
+            ? (clientStartDate(m) || '?') + ' → ' + (clientEndDate(m) || '?')
             : '—';
-        const phone = m.telefone || '';
-        return `
-        <article class="client-card" data-id="${esc(m.id)}">
-          <div class="client-card-top">
-            <h3>${esc(m.nome || '—')}</h3>
-            <span class="client-status ${esc(st)}">${esc(statusLabel(st))}</span>
-          </div>
-          <div class="client-fields">
-            ${phone ? `<div><strong>Tel:</strong> ${esc(phone)}</div>` : ''}
-            ${m.email ? `<div><strong>Email:</strong> ${esc(m.email)}</div>` : ''}
-            <div><strong>Tipo:</strong> ${esc(m.tipo || '—')} ${m.modalidade ? '· ' + esc(m.modalidade) : ''}</div>
-            ${m.pack ? `<div><strong>Pack:</strong> ${esc(m.pack)}</div>` : ''}
-            <div><strong>Validade:</strong> ${esc(period)}</div>
-            <div><strong>Aulas:</strong> ${esc(classesInfo)}</div>
-            ${m.taxaPaga ? '<div><strong>Taxa:</strong> paga</div>' : ''}
-            ${m.notes ? `<div><strong>Notas:</strong> ${esc(m.notes)}</div>` : ''}
-          </div>
-          <div class="client-actions">
-            ${phone ? `<a class="btn btn-sm btn-solid" href="https://wa.me/${normalizeAoPhone(phone)}" target="_blank" rel="noopener">WhatsApp</a>` : ''}
-            <button type="button" class="btn btn-sm btn-ghost" data-edit-member="${esc(m.id)}">Editar</button>
-            <button type="button" class="btn btn-sm btn-danger" data-delete-member="${esc(m.id)}">Eliminar</button>
-          </div>
-        </article>`;
+        const phone = clientPhone(m);
+        const checked = selectedClientIds.has(m.id) ? ' checked' : '';
+        const num = m.memberNumber != null ? '#' + m.memberNumber + ' · ' : '';
+        return (
+          '<article class="client-card" data-id="' +
+          esc(m.id) +
+          '">' +
+          '<div class="client-card-top" style="display:flex;align-items:flex-start;gap:0.5rem;">' +
+          '<input type="checkbox" class="client-select" data-id="' +
+          esc(m.id) +
+          '"' +
+          checked +
+          ' />' +
+          '<div style="flex:1;min-width:0;">' +
+          '<h3 style="margin:0;">' +
+          esc(num + clientDisplayName(m)) +
+          '</h3>' +
+          '<span class="client-status ' +
+          esc(st) +
+          '">' +
+          esc(statusLabel(st)) +
+          '</span>' +
+          '</div></div>' +
+          '<div class="client-fields">' +
+          (phone ? '<div><strong>Tel:</strong> ' + esc(phone) + '</div>' : '') +
+          (m.email ? '<div><strong>Email:</strong> ' + esc(m.email) + '</div>' : '') +
+          '<div><strong>Tipo:</strong> ' +
+          esc(m.tipo || '—') +
+          (m.modalidade ? ' · ' + esc(m.modalidade) : '') +
+          '</div>' +
+          (m.pack || m.planName ? '<div><strong>Pack:</strong> ' + esc(m.pack || m.planName) + '</div>' : '') +
+          '<div><strong>Validade:</strong> ' +
+          esc(period) +
+          '</div>' +
+          '<div><strong>Aulas:</strong> ' +
+          esc(classesInfo) +
+          '</div>' +
+          (m.taxaPaga ? '<div><strong>Taxa:</strong> paga</div>' : '') +
+          (m.notes ? '<div><strong>Notas:</strong> ' + esc(m.notes) + '</div>' : '') +
+          '</div>' +
+          '<div class="client-actions">' +
+          (phone
+            ? '<a class="btn btn-sm btn-solid" href="https://wa.me/' +
+              normalizeAoPhone(phone) +
+              '" target="_blank" rel="noopener">WhatsApp</a>'
+            : '') +
+          '<button type="button" class="btn btn-sm btn-ghost" data-edit-member="' +
+          esc(m.id) +
+          '">Editar</button>' +
+          (m.deletedAt
+            ? '<button type="button" class="btn btn-sm btn-ghost" data-restore-member="' +
+              esc(m.id) +
+              '">Restaurar</button>'
+            : '<button type="button" class="btn btn-sm btn-danger" data-delete-member="' +
+              esc(m.id) +
+              '">Apagar</button>') +
+          '</div></article>'
+        );
       })
       .join('');
 
@@ -2144,116 +2300,219 @@
       });
     });
     $$('[data-delete-member]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        if (confirm('Eliminar este cliente?')) deleteMember(btn.dataset.deleteMember);
+      btn.addEventListener('click', async () => {
+        const ok = await adminConfirm('Apagar cliente', '<p>Enviar para a lixeira (recuperável 30 dias)?</p>', {
+          okLabel: 'Apagar',
+          danger: true
+        });
+        if (ok) deleteMember(btn.dataset.deleteMember, true);
       });
     });
+    $$('[data-restore-member]').forEach((btn) => {
+      btn.addEventListener('click', () => restoreMember(btn.dataset.restoreMember));
+    });
+    $$('.client-select').forEach((cb) => {
+      cb.addEventListener('change', () => {
+        if (cb.checked) selectedClientIds.add(cb.dataset.id);
+        else selectedClientIds.delete(cb.dataset.id);
+        updateBulkBar();
+      });
+    });
+    updateBulkBar();
   }
 
-  function openMemberModal(member) {
-    editingMemberId = member?.id || null;
-    const title = $('#modal-member-title');
-    if (title) title.textContent = member ? 'Editar cliente' : 'Novo cliente';
-    $('#m-id').value = member?.id || '';
-    $('#m-nome').value = member?.nome || '';
-    $('#m-telefone').value = member?.telefone || '';
-    $('#m-email').value = member?.email || '';
-    $('#m-tipo').value = member?.tipo || 'Modalidade';
-    $('#m-modalidade').value = member?.modalidade || '';
-    $('#m-pack').value = member?.pack || '';
-    $('#m-start').value = member?.startDate || '';
-    $('#m-end').value = member?.endDate || '';
-    $('#m-classes-total').value = member?.classesTotal != null ? member.classesTotal : '';
-    $('#m-classes-used').value = member?.classesUsed != null ? member.classesUsed : 0;
-    $('#m-status').value = member?.status || 'activo';
-    $('#m-taxa').checked = !!member?.taxaPaga;
-    $('#m-notes').value = member?.notes || '';
-    $('#member-modal')?.classList.add('open');
+  function updateBulkBar() {
+    const bar = $('#clients-bulk-bar');
+    const countEl = $('#clients-bulk-count');
+    if (!bar) return;
+    const n = selectedClientIds.size;
+    bar.style.display = n > 0 ? 'flex' : 'none';
+    if (countEl) countEl.textContent = n + ' seleccionado' + (n === 1 ? '' : 's');
+  }
+
+  async function openMemberModal(member) {
+    const modal = $('#member-modal');
+    if (!modal) return;
+    const m = member || {};
+    $('#modal-member-title').textContent = m.id ? 'Editar cliente' : 'Novo cliente';
+    $('#m-id').value = m.id || '';
+    $('#m-nome').value = clientDisplayName(m) === '—' ? '' : clientDisplayName(m);
+    $('#m-telefone').value = clientPhone(m);
+    $('#m-email').value = m.email || '';
+    $('#m-tipo').value = m.tipo || '';
+    $('#m-modalidade').value = m.modalidade || '';
+    $('#m-pack').value = m.pack || m.planName || '';
+    $('#m-start').value = clientStartDate(m) || '';
+    $('#m-end').value = clientEndDate(m) || '';
+    $('#m-classes-total').value = m.classesTotal != null ? m.classesTotal : '';
+    $('#m-classes-used').value = m.classesUsed != null ? m.classesUsed : 0;
+    $('#m-status').value = m.membershipStatus || m.status || 'activo';
+    $('#m-taxa').checked = !!m.taxaPaga;
+    $('#m-emergency-name').value = m.emergencyName || '';
+    $('#m-emergency-phone').value = m.emergencyPhone || '';
+    $('#m-notes').value = m.notes || '';
+
+    const trashBanner = $('#m-trash-banner');
+    if (trashBanner) trashBanner.style.display = m.deletedAt ? 'block' : 'none';
+
+    const chips = $('#m-status-chips');
+    if (chips) {
+      const st = m.computedStatus || memberComputedStatus(m);
+      chips.innerHTML = m.id
+        ? '<span class="client-status ' + esc(st) + '">' + esc(statusLabel(st)) + '</span>' +
+          (m.memberNumber != null ? '<span class="text-muted">#' + m.memberNumber + '</span>' : '')
+        : '';
+    }
+
+    const host = $('#m-trainings-host');
+    if (host) {
+      host.innerHTML = m.id ? '<span class="text-muted">A carregar…</span>' : '<span class="text-muted">Guarda o cliente para registar treinos.</span>';
+      if (m.id) {
+        try {
+          const data = await adminData('list_trainings', { clientId: m.id, limit: 10 });
+          const list = data.trainings || [];
+          host.innerHTML = list.length
+            ? list
+                .map((t) => {
+                  return (
+                    '<div style="display:flex;justify-content:space-between;gap:0.5rem;padding:0.25rem 0;border-bottom:1px solid #222;">' +
+                    '<span>' +
+                    esc(t.trainedDate) +
+                    (t.note ? ' · ' + esc(t.note) : '') +
+                    '</span>' +
+                    '<button type="button" class="btn btn-sm btn-ghost" data-del-tr="' +
+                    esc(t.id) +
+                    '">✕</button></div>'
+                  );
+                })
+                .join('')
+            : '<span class="text-muted">Sem treinos registados.</span>';
+          $$('[data-del-tr]', host).forEach((btn) => {
+            btn.addEventListener('click', async () => {
+              try {
+                await adminData('delete_training', { id: btn.dataset.delTr });
+                openMemberModal(members.find((x) => x.id === m.id) || m);
+                loadTrainings();
+              } catch (e) {
+                toast(e.message, 'error');
+              }
+            });
+          });
+        } catch (e) {
+          host.innerHTML = '<span class="text-muted">Treinos indisponíveis (D1?).</span>';
+        }
+      }
+    }
+
+    modal.classList.add('open');
   }
 
   function closeMemberModal() {
-    editingMemberId = null;
     $('#member-modal')?.classList.remove('open');
   }
 
-  function memberFromForm() {
-    const totalVal = $('#m-classes-total').value.trim();
-    return {
-      id: $('#m-id').value || undefined,
-      nome: $('#m-nome').value.trim(),
-      telefone: $('#m-telefone').value.trim(),
-      email: $('#m-email').value.trim(),
-      tipo: $('#m-tipo').value,
-      modalidade: $('#m-modalidade').value.trim(),
-      pack: $('#m-pack').value.trim(),
-      startDate: $('#m-start').value,
-      endDate: $('#m-end').value,
-      classesTotal: totalVal === '' ? null : Number(totalVal),
-      classesUsed: Number($('#m-classes-used').value) || 0,
-      status: $('#m-status').value,
-      taxaPaga: $('#m-taxa').checked,
-      notes: $('#m-notes').value.trim()
-    };
-  }
-
   async function saveMemberFromForm() {
-    const member = memberFromForm();
-    if (!member.nome) {
+    const nome = ($('#m-nome')?.value || '').trim();
+    if (!nome) {
       toast('Nome é obrigatório', 'error');
       return;
     }
-    const pwd = ensureAdminPassword();
-    if (!pwd) return;
+    const id = ($('#m-id')?.value || '').trim() || 'cli_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7);
+    const payload = {
+      id,
+      name: nome,
+      nome,
+      phone: ($('#m-telefone')?.value || '').trim(),
+      telefone: ($('#m-telefone')?.value || '').trim(),
+      email: ($('#m-email')?.value || '').trim(),
+      tipo: ($('#m-tipo')?.value || '').trim(),
+      modalidade: ($('#m-modalidade')?.value || '').trim(),
+      pack: ($('#m-pack')?.value || '').trim(),
+      planName: ($('#m-pack')?.value || '').trim(),
+      planStart: $('#m-start')?.value || null,
+      planEnd: $('#m-end')?.value || null,
+      startDate: $('#m-start')?.value || null,
+      endDate: $('#m-end')?.value || null,
+      classesTotal: $('#m-classes-total')?.value !== '' ? Number($('#m-classes-total').value) : null,
+      classesUsed: Number($('#m-classes-used')?.value || 0),
+      membershipStatus: $('#m-status')?.value || 'activo',
+      status: $('#m-status')?.value || 'activo',
+      taxaPaga: !!$('#m-taxa')?.checked,
+      emergencyName: ($('#m-emergency-name')?.value || '').trim(),
+      emergencyPhone: ($('#m-emergency-phone')?.value || '').trim(),
+      notes: ($('#m-notes')?.value || '').trim()
+    };
     try {
-      const res = await fetch(API_BASE + '/members', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ password: pwd, member })
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        if (res.status === 401) {
-          forceReLogin('Password incorrecta — entra de novo.');
-          return;
-        }
-        toast(data.error || 'Falha ao guardar', 'error');
-        return;
-      }
-      const saved = data.member;
+      const data = await adminData('update_client', payload);
+      const saved = data.client || payload;
+      saved.computedStatus = memberComputedStatus(saved);
       const idx = members.findIndex((m) => m.id === saved.id);
-      if (idx >= 0) members[idx] = saved;
+      if (idx >= 0) members[idx] = Object.assign({}, members[idx], saved);
       else members.unshift(saved);
       closeMemberModal();
       renderMembers();
       renderDashboard();
       toast('Cliente guardado', 'success');
     } catch (e) {
+      if (e.message === 'Unauthorized') return;
+      // Fallback: legacy KV members endpoint
+      try {
+        const pwd = ensureAdminPassword();
+        const res = await fetch(API_BASE + '/members', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ password: pwd, member: payload })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Falha');
+        const saved = data.member;
+        const idx = members.findIndex((m) => m.id === saved.id);
+        if (idx >= 0) members[idx] = saved;
+        else members.unshift(saved);
+        closeMemberModal();
+        renderMembers();
+        renderDashboard();
+        toast('Cliente guardado (KV)', 'success');
+      } catch (e2) {
+        toast('Erro: ' + e2.message, 'error');
+      }
+    }
+  }
+
+  async function deleteMember(id, hard) {
+    try {
+      await adminData('delete_client', { id, hard: !!hard });
+      if (hard) {
+        const m = members.find((x) => x.id === id);
+        if (m) m.deletedAt = new Date().toISOString();
+      } else {
+        const m = members.find((x) => x.id === id);
+        if (m) {
+          m.membershipStatus = 'arquivado';
+          m.status = 'arquivado';
+          m.computedStatus = 'arquivado';
+        }
+      }
+      selectedClientIds.delete(id);
+      renderMembers();
+      renderDashboard();
+      toast(hard ? 'Cliente na lixeira' : 'Cliente arquivado', 'success');
+    } catch (e) {
+      if (e.message === 'Unauthorized') return;
       toast('Erro: ' + e.message, 'error');
     }
   }
 
-  async function deleteMember(id) {
-    const pwd = ensureAdminPassword();
-    if (!pwd) return;
+  async function restoreMember(id) {
     try {
-      const res = await fetch(API_BASE + '/members/delete', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ password: pwd, id })
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        if (res.status === 401) {
-          forceReLogin('Password incorrecta — entra de novo.');
-          return;
-        }
-        toast(data.error || 'Falha ao eliminar', 'error');
-        return;
+      await adminData('restore_client', { id });
+      const m = members.find((x) => x.id === id);
+      if (m) {
+        m.deletedAt = null;
+        m.computedStatus = memberComputedStatus(m);
       }
-      members = members.filter((m) => m.id !== id);
       renderMembers();
-      renderDashboard();
-      toast('Cliente eliminado', 'success');
+      toast('Cliente restaurado', 'success');
     } catch (e) {
       toast('Erro: ' + e.message, 'error');
     }
@@ -2271,19 +2530,363 @@
     const pack = f.pack_grupo || f.pack_pt || f.pack_avulsa || f.plano || '';
     openMemberModal({
       nome: f.nome || f.name || '',
+      name: f.nome || f.name || '',
       telefone: f.telefone || f.phone || '',
+      phone: f.telefone || f.phone || '',
       email: f.email || '',
       tipo: f.tipo || 'Modalidade',
       modalidade: detalhe,
       pack: pack,
       startDate: today,
       endDate: f.tipo === 'Aula experimental' ? today : endStr,
+      planStart: today,
+      planEnd: f.tipo === 'Aula experimental' ? today : endStr,
       status: 'activo',
+      membershipStatus: 'activo',
       taxaPaga: !!(f.taxa_nova && String(f.taxa_nova).toLowerCase().includes('sim')),
       notes: f.mensagem || '',
-      sourceSubmissionId: s.id
+      sourceSubmissionId: s.id,
+      fromSubmission: s.id
     });
     switchPanel('clients');
+  }
+
+  /* ---------- Treinos ---------- */
+  async function loadTrainings() {
+    const dateInput = $('#training-date');
+    if (dateInput && !dateInput.value) dateInput.value = trainingDate;
+    if (dateInput && dateInput.value) trainingDate = dateInput.value;
+    try {
+      const month = trainingDate.slice(0, 7);
+      trainingsSummary = await adminData('trainings_summary', { date: trainingDate, month });
+      renderTrainings();
+    } catch (e) {
+      if (e.message === 'Unauthorized') return;
+      const list = $('#trainings-list');
+      if (list) {
+        list.innerHTML =
+          '<p class="text-muted">Treinos requerem D1. Cria a base <code>wakanda-db</code>, aplica migrations e faz deploy do Worker.<br>' +
+          esc(e.message) +
+          '</p>';
+      }
+    }
+  }
+
+  function renderTrainings() {
+    const sumEl = $('#trainings-summary');
+    const list = $('#trainings-list');
+    if (!trainingsSummary) return;
+    const s = trainingsSummary;
+    if (sumEl) {
+      sumEl.innerHTML =
+        '<div style="display:flex;gap:0.75rem;flex-wrap:wrap;font-size:0.85rem;">' +
+        '<span><strong>' +
+        (s.todayTotal || 0) +
+        '</strong> treinos neste dia</span>' +
+        '<span><strong>' +
+        (s.monthTotal || 0) +
+        '</strong> no mês</span>' +
+        '<span><strong>' +
+        Object.keys(s.todayByClient || {}).length +
+        '</strong> clientes hoje</span></div>';
+    }
+    if (!list) return;
+    let sessions = s.daySessions || [];
+    if (trainingSearch) {
+      const q = trainingSearch.toLowerCase();
+      sessions = sessions.filter((t) => {
+        const m = members.find((c) => c.id === t.clientId);
+        return clientDisplayName(m || {}).toLowerCase().includes(q);
+      });
+    }
+    if (!sessions.length) {
+      list.innerHTML = '<p class="text-muted">Nenhum treino neste dia.</p>';
+      return;
+    }
+    list.innerHTML = sessions
+      .map((t) => {
+        const m = members.find((c) => c.id === t.clientId);
+        const name = clientDisplayName(m || { name: t.clientId });
+        const monthN = (s.monthByClient && s.monthByClient[t.clientId]) || 0;
+        return (
+          '<article class="client-card">' +
+          '<div class="client-card-top"><h3 style="margin:0;">' +
+          esc(name) +
+          '</h3>' +
+          '<span class="text-muted">' +
+          esc((t.trainedAt || '').slice(11, 16) || t.trainedDate) +
+          '</span></div>' +
+          '<div class="client-fields">' +
+          (t.note ? '<div>' + esc(t.note) + '</div>' : '') +
+          '<div><strong>Mês:</strong> ' +
+          monthN +
+          ' treino(s)</div>' +
+          (t.recordedBy ? '<div><strong>Por:</strong> ' + esc(t.recordedBy) + '</div>' : '') +
+          '</div>' +
+          '<div class="client-actions">' +
+          '<button type="button" class="btn btn-sm btn-ghost" data-open-client="' +
+          esc(t.clientId) +
+          '">Ficha</button>' +
+          '<button type="button" class="btn btn-sm btn-danger" data-del-training="' +
+          esc(t.id) +
+          '">Apagar</button></div></article>'
+        );
+      })
+      .join('');
+
+    $$('[data-del-training]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        try {
+          await adminData('delete_training', { id: btn.dataset.delTraining });
+          toast('Treino removido', 'success');
+          loadTrainings();
+          loadMembers();
+        } catch (e) {
+          toast(e.message, 'error');
+        }
+      });
+    });
+    $$('[data-open-client]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const m = members.find((c) => c.id === btn.dataset.openClient);
+        if (m) openMemberModal(m);
+        else openSheetModal(btn.dataset.openClient, 'Cliente');
+      });
+    });
+  }
+
+  function openTrainingModal() {
+    const modal = $('#training-modal');
+    if (!modal) return;
+    $('#t-client-id').value = '';
+    $('#t-client-search').value = '';
+    $('#t-client-picked').textContent = '';
+    $('#t-client-results').innerHTML = '';
+    $('#t-date').value = trainingDate;
+    $('#t-note').value = '';
+    modal.classList.add('open');
+  }
+  function closeTrainingModal() {
+    $('#training-modal')?.classList.remove('open');
+  }
+
+  function renderTrainingClientPicker(q) {
+    const host = $('#t-client-results');
+    if (!host) return;
+    const query = (q || '').toLowerCase().trim();
+    let rows = members.filter((m) => !m.deletedAt);
+    if (query) {
+      rows = rows.filter((m) => {
+        return (
+          clientDisplayName(m).toLowerCase().includes(query) ||
+          clientPhone(m).includes(query)
+        );
+      });
+    }
+    rows = rows.slice(0, 20);
+    host.innerHTML = rows
+      .map((m) => {
+        return (
+          '<button type="button" class="btn btn-sm btn-ghost" style="display:block;width:100%;text-align:left;margin:0.15rem 0;" data-pick-client="' +
+          esc(m.id) +
+          '">' +
+          esc(clientDisplayName(m)) +
+          (clientPhone(m) ? ' · ' + esc(clientPhone(m)) : '') +
+          '</button>'
+        );
+      })
+      .join('') || '<p class="text-muted">Sem resultados</p>';
+    $$('[data-pick-client]', host).forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const m = members.find((x) => x.id === btn.dataset.pickClient);
+        $('#t-client-id').value = btn.dataset.pickClient;
+        $('#t-client-picked').textContent = m ? 'Seleccionado: ' + clientDisplayName(m) : '';
+        host.innerHTML = '';
+      });
+    });
+  }
+
+  async function saveTrainingFromForm() {
+    const clientId = ($('#t-client-id')?.value || '').trim();
+    if (!clientId) {
+      toast('Escolhe um cliente', 'error');
+      return;
+    }
+    const date = ($('#t-date')?.value || trainingDate).slice(0, 10);
+    const note = ($('#t-note')?.value || '').trim();
+    try {
+      await adminData('add_training', { clientId, trainedDate: date, note });
+      closeTrainingModal();
+      toast('Treino registado', 'success');
+      if (date === trainingDate) loadTrainings();
+      loadMembers();
+    } catch (e) {
+      toast('Erro: ' + e.message, 'error');
+    }
+  }
+
+  async function openSheetModal(clientId, name) {
+    const modal = $('#sheet-modal');
+    if (!modal) return;
+    $('#sheet-client-id').value = clientId;
+    $('#sheet-modal-title').textContent = 'Ficha · ' + (name || clientId);
+    try {
+      const data = await adminData('get_training_sheet', { clientId });
+      const d = (data.sheet && data.sheet.data) || {};
+      $('#sheet-goals').value = d.goals || '';
+      $('#sheet-plan').value = d.plan || '';
+      $('#sheet-notes').value = d.notes || '';
+    } catch (e) {
+      $('#sheet-goals').value = '';
+      $('#sheet-plan').value = '';
+      $('#sheet-notes').value = '';
+    }
+    modal.classList.add('open');
+  }
+  function closeSheetModal() {
+    $('#sheet-modal')?.classList.remove('open');
+  }
+  async function saveSheetFromForm() {
+    const clientId = $('#sheet-client-id')?.value;
+    if (!clientId) return;
+    try {
+      await adminData('save_training_sheet', {
+        clientId,
+        data: {
+          goals: $('#sheet-goals')?.value || '',
+          plan: $('#sheet-plan')?.value || '',
+          notes: $('#sheet-notes')?.value || ''
+        }
+      });
+      closeSheetModal();
+      toast('Ficha guardada', 'success');
+    } catch (e) {
+      toast('Erro: ' + e.message, 'error');
+    }
+  }
+
+  function exportClientsCsv() {
+    const rows = filteredMembers().filter((m) => !m.deletedAt);
+    const header = ['id', 'memberNumber', 'nome', 'telefone', 'email', 'tipo', 'modalidade', 'pack', 'start', 'end', 'status', 'aulas'];
+    const lines = [header.join(',')];
+    rows.forEach((m) => {
+      const cells = [
+        m.id,
+        m.memberNumber || '',
+        clientDisplayName(m),
+        clientPhone(m),
+        m.email || '',
+        m.tipo || '',
+        m.modalidade || '',
+        m.pack || m.planName || '',
+        clientStartDate(m),
+        clientEndDate(m),
+        m.computedStatus || m.status || '',
+        m.classesTotal != null ? (m.classesUsed || 0) + '/' + m.classesTotal : ''
+      ].map((c) => '"' + String(c).replace(/"/g, '""') + '"');
+      lines.push(cells.join(','));
+    });
+    const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'wakanda-clientes.csv';
+    a.click();
+  }
+
+  async function copyClientPhones() {
+    const phones = filteredMembers()
+      .filter((m) => !m.deletedAt)
+      .map((m) => clientPhone(m))
+      .filter(Boolean);
+    try {
+      await navigator.clipboard.writeText(phones.join('\n'));
+      toast(phones.length + ' telefones copiados', 'success');
+    } catch (e) {
+      toast('Não foi possível copiar', 'error');
+    }
+  }
+
+  async function importKvToD1() {
+    const ok = await adminConfirm(
+      'Importar KV → D1',
+      '<p>Copia os membros antigos (KV <code>mem_*</code>) para a base D1. Seguro repetir (upsert por id).</p>'
+    );
+    if (!ok) return;
+    try {
+      const data = await adminData('import_members_from_kv');
+      toast('Importados: ' + (data.imported || 0) + ' · ignorados: ' + (data.skipped || 0), 'success');
+      loadMembers();
+    } catch (e) {
+      toast('Erro: ' + e.message, 'error');
+    }
+  }
+
+  async function runBulk(action) {
+    const ids = Array.from(selectedClientIds);
+    if (!ids.length) return;
+    if (action === 'whatsapp') {
+      const phones = ids
+        .map((id) => members.find((m) => m.id === id))
+        .map((m) => (m ? clientPhone(m) : ''))
+        .filter(Boolean);
+      if (phones[0]) window.open('https://wa.me/' + normalizeAoPhone(phones[0]), '_blank');
+      if (phones.length > 1) {
+        try {
+          await navigator.clipboard.writeText(phones.map(normalizeAoPhone).join('\n'));
+          toast(phones.length + ' números (primeiro aberto no WA)', 'success');
+        } catch (_) {}
+      }
+      return;
+    }
+    if (action === 'suspend') {
+      for (const id of ids) {
+        const m = members.find((x) => x.id === id);
+        if (!m) continue;
+        m.membershipStatus = 'pausado';
+        m.status = 'pausado';
+        try {
+          await adminData('update_client', Object.assign({}, m, { membershipStatus: 'pausado', status: 'pausado' }));
+        } catch (_) {}
+      }
+      selectedClientIds.clear();
+      renderMembers();
+      toast('Suspendidos', 'success');
+      return;
+    }
+    if (action === 'archive') {
+      for (const id of ids) {
+        try {
+          await adminData('delete_client', { id, hard: false });
+        } catch (_) {}
+      }
+      selectedClientIds.clear();
+      loadMembers();
+      return;
+    }
+    if (action === 'delete') {
+      const ok = await adminConfirm('Apagar', '<p>Enviar ' + ids.length + ' cliente(s) para a lixeira?</p>', {
+        okLabel: 'Apagar',
+        danger: true
+      });
+      if (!ok) return;
+      for (const id of ids) {
+        try {
+          await adminData('delete_client', { id, hard: true });
+        } catch (_) {}
+      }
+      selectedClientIds.clear();
+      loadMembers();
+      return;
+    }
+    if (action === 'restore') {
+      for (const id of ids) {
+        try {
+          await adminData('restore_client', { id });
+        } catch (_) {}
+      }
+      selectedClientIds.clear();
+      loadMembers();
+    }
   }
 
   // ---------- Boot ----------
@@ -2492,13 +3095,107 @@
     $('#member-modal')?.addEventListener('click', (e) => {
       if (e.target.id === 'member-modal') closeMemberModal();
     });
+    $('#m-trash-restore')?.addEventListener('click', () => {
+      const id = $('#m-id')?.value;
+      if (id) restoreMember(id).then(() => openMemberModal(members.find((m) => m.id === id)));
+    });
+    $('#m-open-sheet')?.addEventListener('click', () => {
+      const id = $('#m-id')?.value;
+      if (id) openSheetModal(id, $('#m-nome')?.value || id);
+    });
     $$('.client-filter').forEach((btn) => {
       btn.addEventListener('click', () => {
         $$('.client-filter').forEach((b) => b.classList.remove('active'));
         btn.classList.add('active');
         clientFilter = btn.dataset.filter || 'all';
+        selectedClientIds.clear();
         renderMembers();
       });
+    });
+    $('#client-search')?.addEventListener('input', (e) => {
+      clientSearch = e.target.value || '';
+      renderMembers();
+    });
+    $('#client-sort')?.addEventListener('change', (e) => {
+      clientSort = e.target.value || 'priority';
+      renderMembers();
+    });
+    $('#clients-select-all')?.addEventListener('change', (e) => {
+      const rows = filteredMembers();
+      if (e.target.checked) rows.forEach((m) => selectedClientIds.add(m.id));
+      else selectedClientIds.clear();
+      renderMembers();
+    });
+    $$('[data-bulk]').forEach((btn) => {
+      btn.addEventListener('click', () => runBulk(btn.dataset.bulk));
+    });
+    $('#btn-export-clients')?.addEventListener('click', exportClientsCsv);
+    $('#btn-copy-phones')?.addEventListener('click', copyClientPhones);
+    $('#btn-import-kv')?.addEventListener('click', importKvToD1);
+    document.addEventListener('keydown', (e) => {
+      if (e.key === '/' && !/INPUT|TEXTAREA|SELECT/.test((e.target && e.target.tagName) || '')) {
+        const s = $('#client-search');
+        if (s && $('#panel-clients')?.classList.contains('active')) {
+          e.preventDefault();
+          s.focus();
+        }
+      }
+    });
+
+    // Trainings
+    const td = $('#training-date');
+    if (td) td.value = trainingDate;
+    $('#training-date')?.addEventListener('change', (e) => {
+      trainingDate = e.target.value;
+      loadTrainings();
+    });
+    $('#training-day-prev')?.addEventListener('click', () => {
+      const d = new Date(trainingDate + 'T12:00:00');
+      d.setDate(d.getDate() - 1);
+      trainingDate = d.toISOString().slice(0, 10);
+      if (td) td.value = trainingDate;
+      loadTrainings();
+    });
+    $('#training-day-next')?.addEventListener('click', () => {
+      const d = new Date(trainingDate + 'T12:00:00');
+      d.setDate(d.getDate() + 1);
+      trainingDate = d.toISOString().slice(0, 10);
+      if (td) td.value = trainingDate;
+      loadTrainings();
+    });
+    $('#training-day-today')?.addEventListener('click', () => {
+      trainingDate = new Date().toISOString().slice(0, 10);
+      if (td) td.value = trainingDate;
+      loadTrainings();
+    });
+    $('#training-day-yesterday')?.addEventListener('click', () => {
+      const d = new Date();
+      d.setDate(d.getDate() - 1);
+      trainingDate = d.toISOString().slice(0, 10);
+      if (td) td.value = trainingDate;
+      loadTrainings();
+    });
+    $('#btn-refresh-trainings')?.addEventListener('click', loadTrainings);
+    $('#btn-add-training')?.addEventListener('click', () => {
+      if (!members.length) loadMembers().then(openTrainingModal);
+      else openTrainingModal();
+    });
+    $('#btn-close-training')?.addEventListener('click', closeTrainingModal);
+    $('#btn-close-training-2')?.addEventListener('click', closeTrainingModal);
+    $('#btn-save-training')?.addEventListener('click', saveTrainingFromForm);
+    $('#training-modal')?.addEventListener('click', (e) => {
+      if (e.target.id === 'training-modal') closeTrainingModal();
+    });
+    $('#t-client-search')?.addEventListener('input', (e) => renderTrainingClientPicker(e.target.value));
+    $('#training-client-search')?.addEventListener('input', (e) => {
+      trainingSearch = e.target.value || '';
+      renderTrainings();
+    });
+    $('#btn-close-sheet')?.addEventListener('click', closeSheetModal);
+    $('#btn-close-sheet-2')?.addEventListener('click', closeSheetModal);
+    $('#btn-save-sheet')?.addEventListener('click', saveSheetFromForm);
+    $('#sheet-modal')?.addEventListener('click', (e) => {
+      if (e.target.id === 'sheet-modal') closeSheetModal();
     });
 
     $('#btn-logout-side')?.addEventListener('click', logout);

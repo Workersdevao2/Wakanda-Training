@@ -52,6 +52,7 @@
           <button type="button" class="admin-nav-item active" data-panel="dash"><span class="admin-nav-icon">▣</span><span class="admin-nav-label">Dashboard</span></button>
           <button type="button" class="admin-nav-item" data-panel="inbox"><span class="admin-nav-icon">✉</span><span class="admin-nav-label">Inbox</span><span class="admin-nav-badge" id="inbox-badge" hidden>0</span></button>
           <button type="button" class="admin-nav-item" data-panel="clients"><span class="admin-nav-icon">◎</span><span class="admin-nav-label">Clientes</span></button>
+          <button type="button" class="admin-nav-item" data-panel="trainings"><span class="admin-nav-icon">☰</span><span class="admin-nav-label">Treinos</span></button>
           <button type="button" class="admin-nav-item" data-panel="products"><span class="admin-nav-icon">▣</span><span class="admin-nav-label">Produtos</span></button>
           <button type="button" class="admin-nav-item" data-panel="zones"><span class="admin-nav-icon">⇢</span><span class="admin-nav-label">Entrega</span></button>
           <button type="button" class="admin-nav-item" data-panel="media"><span class="admin-nav-icon">▣</span><span class="admin-nav-label">Média</span></button>
@@ -116,19 +117,70 @@
         <section class="admin-panel" id="panel-clients">
           <div class="admin-panel-header">
             <h2>Clientes</h2>
-            <div style="display:flex;gap:0.4rem;flex-wrap:wrap;">
-              <button type="button" class="btn btn-sm btn-ghost client-filter active" data-filter="all">Todos</button>
-              <button type="button" class="btn btn-sm btn-ghost client-filter" data-filter="activo">Activos</button>
-              <button type="button" class="btn btn-sm btn-ghost client-filter" data-filter="a_expirar">A expirar</button>
-              <button type="button" class="btn btn-sm btn-ghost client-filter" data-filter="expirado">Expirados</button>
+            <div class="clients-head-actions" style="display:flex;gap:0.4rem;flex-wrap:wrap;">
+              <button type="button" class="btn btn-sm btn-ghost" id="btn-import-kv" title="Importar membros antigos do KV para D1">Importar KV→D1</button>
+              <button type="button" class="btn btn-sm btn-ghost" id="btn-export-clients">Exportar CSV</button>
+              <button type="button" class="btn btn-sm btn-ghost" id="btn-copy-phones">Copiar telefones</button>
               <button type="button" class="btn btn-sm btn-solid" id="btn-new-client">+ Cliente</button>
               <button type="button" class="btn btn-sm btn-ghost" id="btn-refresh-clients">Actualizar</button>
             </div>
           </div>
-          <p class="text-muted" style="margin-bottom:1rem;font-size:0.85rem;">
-            Membros com pack, datas de validade e aulas restantes. Podes criar a partir do Inbox (“Converter em cliente”).
+          <p class="text-muted" style="margin-bottom:0.75rem;font-size:0.85rem;">
+            Pack, validade e aulas. Estados actualizam-se pelas datas. Converte inscrições a partir do Inbox.
           </p>
+          <div class="clients-summary" id="clients-summary"></div>
+          <div class="client-toolbar" style="display:flex;gap:0.5rem;flex-wrap:wrap;margin:0.75rem 0;">
+            <input type="search" id="client-search" placeholder="Pesquisar nome ou telefone… (/)" autocomplete="off" aria-label="Pesquisar clientes" style="flex:1;min-width:160px;" />
+            <select id="client-sort" aria-label="Ordenar">
+              <option value="priority">Prioridade (a expirar)</option>
+              <option value="name">Nome A–Z</option>
+              <option value="planEnd">Fim do plano</option>
+              <option value="recent">Mais recentes</option>
+            </select>
+          </div>
+          <div class="client-filters" id="client-filters" style="display:flex;gap:0.35rem;flex-wrap:wrap;margin-bottom:0.75rem;">
+            <button type="button" class="btn btn-sm btn-ghost client-filter active" data-filter="all">Todos</button>
+            <button type="button" class="btn btn-sm btn-ghost client-filter" data-filter="activo">Activos</button>
+            <button type="button" class="btn btn-sm btn-ghost client-filter" data-filter="a_expirar">A expirar</button>
+            <button type="button" class="btn btn-sm btn-ghost client-filter" data-filter="expirado">Expirados</button>
+            <button type="button" class="btn btn-sm btn-ghost client-filter" data-filter="pausado">Pausados</button>
+            <button type="button" class="btn btn-sm btn-ghost client-filter" data-filter="arquivado">Arquivados</button>
+            <button type="button" class="btn btn-sm btn-ghost client-filter" data-filter="trash">Lixeira</button>
+          </div>
+          <div class="bulk-bar bulk-bar-clients" id="clients-bulk-bar" style="display:none;gap:0.5rem;flex-wrap:wrap;align-items:center;margin-bottom:0.75rem;padding:0.5rem 0.75rem;border:1px solid #333;border-radius:8px;">
+            <label style="display:flex;align-items:center;gap:0.35rem;font-size:0.85rem;"><input type="checkbox" id="clients-select-all"> Seleccionar todos</label>
+            <span class="bulk-count" id="clients-bulk-count">0</span>
+            <button type="button" class="btn btn-sm btn-ghost" data-bulk="whatsapp">WhatsApp</button>
+            <button type="button" class="btn btn-sm btn-ghost" data-bulk="suspend">Suspender</button>
+            <button type="button" class="btn btn-sm btn-ghost" data-bulk="archive">Arquivar</button>
+            <button type="button" class="btn btn-sm btn-ghost" data-bulk="restore" id="bulk-restore-btn" style="display:none">Restaurar</button>
+            <button type="button" class="btn btn-sm btn-danger" data-bulk="delete">Apagar</button>
+          </div>
           <div id="clients-list" class="client-list"></div>
+        </section>
+
+        <!-- Trainings / attendance -->
+        <section class="admin-panel" id="panel-trainings">
+          <div class="admin-panel-header">
+            <h2>Treinos</h2>
+            <div style="display:flex;gap:0.4rem;flex-wrap:wrap;align-items:center;">
+              <button type="button" class="btn btn-sm btn-ghost" id="training-day-prev" title="Dia anterior">‹</button>
+              <input type="date" id="training-date" aria-label="Data dos treinos" style="height:34px;border-radius:8px;padding:0 0.5rem;border:1px solid #444;background:#111;color:inherit;" />
+              <button type="button" class="btn btn-sm btn-ghost" id="training-day-next" title="Dia seguinte">›</button>
+              <button type="button" class="btn btn-sm btn-ghost" id="training-day-today">Hoje</button>
+              <button type="button" class="btn btn-sm btn-ghost" id="training-day-yesterday">Ontem</button>
+              <button type="button" class="btn btn-sm btn-solid" id="btn-add-training">+ Treino</button>
+              <button type="button" class="btn btn-sm btn-ghost" id="btn-refresh-trainings">Actualizar</button>
+            </div>
+          </div>
+          <p class="text-muted" style="margin-bottom:0.75rem;font-size:0.85rem;">
+            Quando o cliente chega, regista o treino. Para um dia em atraso, muda a data e regista normalmente.
+          </p>
+          <div class="clients-summary" id="trainings-summary"></div>
+          <div class="client-toolbar" style="display:flex;gap:0.5rem;flex-wrap:wrap;margin:0.75rem 0;">
+            <input type="search" id="training-client-search" placeholder="Filtrar por nome…" autocomplete="off" style="flex:1;min-width:160px;" />
+          </div>
+          <div id="trainings-list" class="client-list"></div>
         </section>
 
     <!-- Products -->
@@ -305,6 +357,7 @@
       <button type="button" class="admin-nav-item active" data-panel="dash"><span class="admin-nav-icon">▣</span><span class="admin-nav-label">Home</span></button>
       <button type="button" class="admin-nav-item" data-panel="inbox"><span class="admin-nav-icon">✉</span><span class="admin-nav-label">Inbox</span><span class="admin-nav-badge" id="inbox-badge-mobile" hidden>0</span></button>
       <button type="button" class="admin-nav-item" data-panel="clients"><span class="admin-nav-icon">◎</span><span class="admin-nav-label">Clientes</span></button>
+      <button type="button" class="admin-nav-item" data-panel="trainings"><span class="admin-nav-icon">☰</span><span class="admin-nav-label">Treinos</span></button>
       <button type="button" class="admin-nav-item" data-panel="products"><span class="admin-nav-icon">▣</span><span class="admin-nav-label">Loja</span></button>
       <button type="button" class="admin-nav-item" data-panel="media"><span class="admin-nav-icon">▣</span><span class="admin-nav-label">Média</span></button>
     </nav>
@@ -374,11 +427,16 @@
 
   <!-- Member / client modal -->
   <div class="admin-modal-overlay" id="member-modal">
-    <div class="admin-modal">
+    <div class="admin-modal admin-modal--wide">
       <div class="admin-modal-header">
         <h3 id="modal-member-title">Cliente</h3>
         <button type="button" class="admin-modal-close" id="btn-close-member" aria-label="Fechar">&times;</button>
       </div>
+      <div id="m-trash-banner" style="display:none;margin-bottom:0.75rem;padding:0.6rem 0.75rem;border-radius:8px;background:rgba(200,80,80,0.15);font-size:0.85rem;">
+        Este cliente está na <strong>lixeira</strong> (recuperável 30 dias).
+        <button type="button" class="btn btn-sm btn-ghost" id="m-trash-restore" style="margin-left:0.5rem">Restaurar</button>
+      </div>
+      <div id="m-status-chips" style="display:flex;gap:0.35rem;flex-wrap:wrap;margin-bottom:0.75rem;"></div>
       <input type="hidden" id="m-id" />
       <div class="form-row">
         <label>Nome *</label>
@@ -387,7 +445,7 @@
       <div class="form-grid-2">
         <div class="form-row">
           <label>Telefone</label>
-          <input type="text" id="m-telefone" inputmode="tel" />
+          <input type="tel" id="m-telefone" inputmode="tel" placeholder="+244…" />
         </div>
         <div class="form-row">
           <label>Email</label>
@@ -397,22 +455,22 @@
       <div class="form-grid-2">
         <div class="form-row">
           <label>Tipo</label>
-          <select id="m-tipo">
-            <option value="Modalidade">Modalidade</option>
-            <option value="Reinscrição">Reinscrição</option>
-            <option value="Gordus Project">Gordus Project</option>
-            <option value="Aula experimental">Aula experimental</option>
-            <option value="Outro">Outro</option>
-          </select>
+          <input type="text" id="m-tipo" placeholder="Modalidade / PT / Trial…" list="m-tipo-list" />
+          <datalist id="m-tipo-list">
+            <option value="Modalidade"></option>
+            <option value="Personal Training"></option>
+            <option value="Aula experimental"></option>
+            <option value="Corporate"></option>
+          </datalist>
         </div>
         <div class="form-row">
           <label>Modalidade</label>
-          <input type="text" id="m-modalidade" placeholder="CrossFit, Kickboxing…" />
+          <input type="text" id="m-modalidade" placeholder="Ex: Cross, Boxe…" />
         </div>
       </div>
       <div class="form-row">
         <label>Pack / plano</label>
-        <input type="text" id="m-pack" placeholder="Ex: 3× / semana — 45.000 AKZ" />
+        <input type="text" id="m-pack" placeholder="Ex: 12 aulas · Mensal…" />
       </div>
       <div class="form-grid-2">
         <div class="form-row">
@@ -442,6 +500,7 @@
             <option value="pausado">Pausado</option>
             <option value="expirado">Expirado</option>
             <option value="cancelado">Cancelado</option>
+            <option value="arquivado">Arquivado</option>
           </select>
         </div>
         <div class="form-row" style="display:flex;align-items:flex-end;padding-bottom:0.5rem;">
@@ -450,13 +509,84 @@
           </label>
         </div>
       </div>
+      <div class="form-grid-2">
+        <div class="form-row">
+          <label>Contacto emergência</label>
+          <input type="text" id="m-emergency-name" />
+        </div>
+        <div class="form-row">
+          <label>Tel. emergência</label>
+          <input type="tel" id="m-emergency-phone" />
+        </div>
+      </div>
       <div class="form-row">
         <label>Notas</label>
         <textarea id="m-notes" rows="2" placeholder="Observações da equipa…"></textarea>
       </div>
+      <div class="form-row">
+        <label>Treinos recentes</label>
+        <div id="m-trainings-host" style="font-size:0.85rem;min-height:1.5rem;"></div>
+        <button type="button" class="btn btn-sm btn-ghost" id="m-open-sheet" style="margin-top:0.35rem">Ficha de treino</button>
+      </div>
       <div class="admin-modal-footer">
         <button type="button" class="btn btn-ghost" id="btn-close-member-2">Cancelar</button>
         <button type="button" class="btn btn-solid" id="btn-save-member">Guardar cliente</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Add training modal -->
+  <div class="admin-modal-overlay" id="training-modal">
+    <div class="admin-modal">
+      <div class="admin-modal-header">
+        <h3>Registar treino</h3>
+        <button type="button" class="admin-modal-close" id="btn-close-training" aria-label="Fechar">&times;</button>
+      </div>
+      <div class="form-row">
+        <label>Cliente *</label>
+        <input type="search" id="t-client-search" placeholder="Pesquisar cliente…" autocomplete="off" />
+        <div id="t-client-results" style="max-height:180px;overflow:auto;margin-top:0.35rem;"></div>
+        <input type="hidden" id="t-client-id" />
+        <p id="t-client-picked" class="text-muted" style="font-size:0.85rem;margin:0.35rem 0 0;"></p>
+      </div>
+      <div class="form-row">
+        <label>Data</label>
+        <input type="date" id="t-date" />
+      </div>
+      <div class="form-row">
+        <label>Nota (opcional)</label>
+        <input type="text" id="t-note" placeholder="Ex: PT · pernas" />
+      </div>
+      <div class="admin-modal-footer">
+        <button type="button" class="btn btn-ghost" id="btn-close-training-2">Cancelar</button>
+        <button type="button" class="btn btn-solid" id="btn-save-training">Registar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Training sheet modal -->
+  <div class="admin-modal-overlay" id="sheet-modal">
+    <div class="admin-modal admin-modal--wide">
+      <div class="admin-modal-header">
+        <h3 id="sheet-modal-title">Ficha de treino</h3>
+        <button type="button" class="admin-modal-close" id="btn-close-sheet" aria-label="Fechar">&times;</button>
+      </div>
+      <input type="hidden" id="sheet-client-id" />
+      <div class="form-row">
+        <label>Objectivos</label>
+        <textarea id="sheet-goals" rows="2" placeholder="Objectivos do cliente…"></textarea>
+      </div>
+      <div class="form-row">
+        <label>Prescrição / plano</label>
+        <textarea id="sheet-plan" rows="6" placeholder="Exercícios, séries, cargas…"></textarea>
+      </div>
+      <div class="form-row">
+        <label>Notas de avaliação</label>
+        <textarea id="sheet-notes" rows="3"></textarea>
+      </div>
+      <div class="admin-modal-footer">
+        <button type="button" class="btn btn-ghost" id="btn-close-sheet-2">Cancelar</button>
+        <button type="button" class="btn btn-solid" id="btn-save-sheet">Guardar ficha</button>
       </div>
     </div>
   </div>

@@ -45,3 +45,22 @@ npx wrangler deploy
 ```
 https://wakanda-publish.workersdevao.workers.dev
 ```
+
+## D1 clients + trainings
+
+Binding: `DB` → database `wakanda-db` (see `wrangler.toml`).
+
+```bash
+npx wrangler d1 create wakanda-db
+# set database_id in wrangler.toml
+npx wrangler d1 migrations apply wakanda-db --remote
+npx wrangler deploy
+```
+
+| Method | Path | Role |
+|--------|------|------|
+| POST | `/admin/data` | Clients + trainings CRUD (password + action) |
+
+Actions: `d1_get_clients`, `update_client`, `delete_client`, `restore_client`, `add_training`, `delete_training`, `list_trainings`, `trainings_summary`, `get_training_sheet`, `save_training_sheet`, `import_members_from_kv`.
+
+Inbox/submissions remain on KV. Legacy `GET/POST /members` still works (reads D1 when bound).
