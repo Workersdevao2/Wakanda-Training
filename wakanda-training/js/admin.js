@@ -2322,12 +2322,21 @@
 
     // Re-check password with Worker so a wrong saved password cannot keep the panel open
     const pwd = getAdminPassword();
+    // Ensure password is in sessionStorage for this tab (survives hard reload)
+    if (pwd && !sessionStorage.getItem(PUBLISH_PWD_KEY)) {
+      sessionStorage.setItem(PUBLISH_PWD_KEY, pwd);
+    }
+    if (!sessionStorage.getItem(AUTH_KEY)) {
+      sessionStorage.setItem(AUTH_KEY, '1');
+    }
+
     const check = await verifyPasswordWithWorker(pwd);
     if (check.ok) {
       showShell();
       loadAll();
       return;
     }
+    // Only a real 401 (wrong password) should kill the session
     if (check.reason === 'invalid') {
       clearAllAuth();
       showLoginOnly();
@@ -2335,19 +2344,16 @@
       if (err) err.textContent = 'Sessão inválida — introduz a password correcta.';
       return;
     }
-    // Network/server down: keep local emergency session only if password matches fallback
-    if (pwd === LOCAL_FALLBACK_PASSWORD) {
-      showShell();
-      loadAll();
-      return;
-    }
-    clearAllAuth();
-    showLoginOnly();
-    const err = $('#login-error');
-    if (err) {
-      err.textContent =
-        'Não foi possível validar a sessão. Entra de novo quando houver ligação.';
-    }
+    // Network / server blip on reload: keep the session open.
+    // Inbox/publish may fail until the Worker responds; drafts still work offline.
+    showShell();
+    loadAll();
+    toast(
+      check.reason === 'network'
+        ? 'Sessão restaurada (sem ligação ao servidor — tenta de novo em breve).'
+        : 'Sessão restaurada (servidor ocupado — API pode falhar momentaneamente).',
+      'error'
+    );
   }
 
   function init() {

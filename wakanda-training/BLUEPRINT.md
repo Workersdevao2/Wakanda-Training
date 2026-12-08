@@ -57,18 +57,22 @@ const PUBLISH_URL = 'https://wakanda-publish.workersdevao.workers.dev/publish';
 ## Admin password
 
 - Local first-login fallback: `wakanda2026` (change after handoff)
-- Production: only the Worker `ADMIN_PASSWORD` matters for publish
+- Production: only the Worker `ADMIN_PASSWORD` matters for publish / inbox / members
+- Session: `sessionStorage` always; `localStorage` when “Manter sessão neste dispositivo” is checked (default on)
+- Hard reload keeps the session unless the Worker returns **401** (wrong password). Network blips do not log the staff out.
 
 ## Staff flow
 
 1. Open `/admin.html` → password (show/hide toggle on the field)
-2. **Inbox** — mark treated, delete, or convert inscrição to client
+2. **Inbox** — filters: Abertas | Tratadas | **Doações** | Todas; mark treated, delete, or convert inscrição to client; open **Comprovativo** when a donation includes `comprovativo_url`
 3. **Clientes** — pack, validity, classes remaining, status
 4. Edit products / zones / site images / upload media
 5. **Guardar rascunho** → preview loja on same device
 6. **Publicar na loja** → all visitors get new catalog
 
 Layout: left sidebar (desktop), bottom icons (mobile).
+
+SOS donations: public form on `/sos` (`type: doacao`) → `POST /submit` → Inbox. Optional receipt is uploaded from the browser to Cloudinary (`wakanda-training/comprovativos`); only the URL is stored in KV.
 
 ## Public data load order
 
@@ -84,10 +88,11 @@ Layout: left sidebar (desktop), bottom icons (mobile).
 | `css/admin.css` | Admin UI |
 | `js/admin.js` | CRUD, media, publish, members, inbox |
 | `js/products.js` | Seed products + zones |
-| `js/main.js` | Cart + catalog fetch + shop + inscrição forms |
+| `js/main.js` | Cart + catalog fetch + shop + forms (inscrição, contacto, **doacao** + receipt upload) |
 | `worker/` | Publish + forms + members API |
 | `/loja (loja.html)` | Dynamic product grids `#shop-apparel` / `#shop-accessories` |
 | `/inscricao (inscricao.html)` | Enrollment / trial form |
+| `/sos (sos.html)` | Fire campaign: payments, videos, doação form |
 
 ## Security notes
 

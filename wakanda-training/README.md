@@ -75,13 +75,61 @@ Wakanda-Training/
 
 ## SOS campaign (active — fire 2026-12-06)
 
-- Dedicated page: `/sos` (video, audio, payments, form `doacao` → Admin Inbox + WhatsApp)
-- Site-wide announcement bar → `/sos`
-- Home hero: “Mais que treino. Uma comunidade.” + SOS CTA after hero
-- Gold **SOS** link in desktop nav + mobile drawer on all public pages
-- Horários: temporary-location notice
-- Admin Inbox filter **Doações** (`type` `doacao` / `sos`)
-- Static **Obrigado · Progresso** section on `/sos` (edit bullets as recovery advances)
+Benfica, Estrada Direita do BFA, frente ao condomínio Vila Vermont. Space and equipment lost; community rebuild campaign.
+
+### Public surface
+
+| Piece | Detail |
+|-------|--------|
+| Page | `/sos` (`sos.html`) |
+| Home hero | “Mais que treino. **Uma comunidade.**” |
+| Home CTA | After hero → `/sos` (image `images/sos-antes-agora.jpg`) |
+| Announcement bar | Site-wide → `/sos` |
+| Nav | Gold **SOS** on desktop + mobile drawer (all public pages) |
+| Horários | Temporary-location notice (WhatsApp for current venue) |
+
+### `/sos` page structure
+
+1. Hero (`sos-antes-agora.jpg` background)
+2. **Como contribuir** — payment cards (left on desktop) + confirmation form (right, sticky)
+3. O que aconteceu (story + flyer image)
+4. Videos (muted autoplay + loop + controls): `sos-video.mp4`, `sos-william.mp4`
+5. Obrigado · Progresso (static bullets — edit as recovery advances)
+6. Partilhar no WhatsApp (**share picker**, no gym number)
+
+### Payments (official)
+
+| Method | Details |
+|--------|---------|
+| Conta / Ref | Titular WILSON SIMAO MALAQUIAS BENJAMIM · Ref **933 953 989** · Entidade **10116** |
+| IBAN / KWIK | IBAN `0420 0000 0000 0152 0479 6` · KWIK USD `6509164924` · QR `images/kwik-qr.jpg` |
+| PayPay AO | Deep link on page · QR `images/paypay-qr.png` (same as Preçário) |
+
+### Donation form (`data-form-type="doacao"`)
+
+- Fields: nome, telefone, valor (opt), método, mensagem (opt), **comprovativo (opt)** image or PDF ≤8 MB
+- Receipt → Cloudinary folder `wakanda-training/comprovativos` (unsigned preset `wakanda_unsigned`, `auto/upload`)
+- URL stored on submission as `comprovativo_url`
+- Worker `POST /submit` → Admin Inbox; then WhatsApp opens to gym with summary (+ receipt link if uploaded)
+- **Share** button uses `openWhatsAppShareI18n` (`wa.me/?text=…`) so the visitor picks the contact
+
+### Admin
+
+- Inbox filters (exclusive): **Abertas | Tratadas | Doações | Todas**
+- Type label: `doacao` / `sos` → **Doação SOS**
+- Receipt: **Comprovativo** button / “Ver ficheiro” when `comprovativo_url` is present
+- Session: password in `sessionStorage` + optional `localStorage` (“Manter sessão”); hard reload keeps session unless Worker returns **401**
+
+### Assets (under `images/`)
+
+| File | Role |
+|------|------|
+| `sos-antes-agora.jpg` | Home CTA + SOS hero + video posters |
+| `sos-flyer.jpg` | Story section + OG/Twitter |
+| `sos-video.mp4` | Campaign clip |
+| `sos-william.mp4` | William Canadá message (**upload on GitHub if missing**) |
+| `kwik-qr.jpg` | KWIK QR on SOS pay card |
+| `paypay-qr.png` | PayPay QR (shared with Preçário) |
 
 ### When the campaign ends (teardown checklist)
 
@@ -192,6 +240,7 @@ Notable:
 ## Manual upload (GitHub only)
 
 - **`images/hero-5.mp4`** — add manually on GitHub into `wakanda-training/images/` if missing. Required for the home hero carousel.
+- **`images/sos-william.mp4`** — William Canadá SOS message video (second player on `/sos`). Upload into `wakanda-training/images/` if missing.
 
 ## Hero carousel (current)
 
@@ -219,12 +268,14 @@ Notable:
 | Resultados gallery | `/resultados` + `images/resultado-*.jpg` |
 | **Store products / prices** | **Admin → Publicar** (or seed `js/products.js`) |
 | Team / coaches | `/sobre` + `images/coach-*.jpg` |
+| **SOS campaign** | `sos.html` + `images/sos-*` + `kwik-qr.jpg` + pay section in `css/styles.css` |
+| SOS / form WhatsApp + receipt upload | `js/main.js` (`doacao`, Cloudinary `comprovativos`) |
 | PT/EN text | `js/i18n.js` |
 | Public styles | `css/styles.css` |
 | Admin styles | `css/admin.css` |
 | Nav / cart / WA / catalog load | `js/main.js` |
-| Admin CRUD / publish | `js/admin.js` |
-| Publish API | `worker/src/index.js` |
+| Admin CRUD / publish / inbox | `js/admin.js` |
+| Publish API + form KV | `worker/src/index.js` |
 | SEO | `sitemap.xml`, `robots.txt`, page `<head>` |
 
 ## Safe GitHub updates (Angola / unstable power)
@@ -241,6 +292,7 @@ Worker code changes need `npx wrangler deploy` from `worker/` separately.
 ## Features
 
 - WhatsApp CTAs (`+244 940 668 530`) — forms + buttons  
+- WhatsApp **share** (no number) for SOS campaign (`openWhatsAppShareI18n`)  
 - Full-bleed CTA bands on most pages  
 - Language toggle PT \| EN  
 - Client-side cart (Loja) + sticky cart bar on mobile  
@@ -249,6 +301,8 @@ Worker code changes need `npx wrangler deploy` from `worker/` separately.
 - SEO: canonical, Open Graph, Twitter cards, `robots.txt`, `sitemap.xml`, LocalBusiness JSON-LD  
 - **Preçário:** pack cards + “Quero este pack” → Inscrição / WhatsApp  
 - **Inscrição (smart form):** fields depend on type; prefill via query params  
+- **SOS / doações:** payments + optional receipt upload + Admin Inbox filter **Doações**  
+- Admin session persists across hard reload (clears only on wrong password / logout)  
 
 ## Coaches (Sobre nós)
 
