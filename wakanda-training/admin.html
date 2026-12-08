@@ -467,22 +467,66 @@
       <div class="form-grid-2">
         <div class="form-row">
           <label>Tipo</label>
-          <input type="text" id="m-tipo" placeholder="Modalidade / PT / Trial…" list="m-tipo-list" />
-          <datalist id="m-tipo-list">
-            <option value="Modalidade"></option>
-            <option value="Personal Training"></option>
-            <option value="Aula experimental"></option>
-            <option value="Corporate"></option>
-          </datalist>
+          <select id="m-tipo">
+            <option value="">Selecciona…</option>
+            <option value="Modalidade">Modalidade</option>
+            <option value="Personal Training">Personal Training</option>
+            <option value="Aula experimental">Aula experimental</option>
+            <option value="Corporate">Corporate</option>
+            <option value="Reinscrição">Reinscrição</option>
+            <option value="Gordus Project">Gordus Project</option>
+            <option value="Coach Wilson">Coach Wilson</option>
+          </select>
         </div>
         <div class="form-row">
           <label>Modalidade</label>
-          <input type="text" id="m-modalidade" placeholder="Ex: Cross, Boxe…" />
+          <select id="m-modalidade">
+            <option value="">Selecciona…</option>
+            <option value="Todas (pack de grupo)">Todas (pack de grupo)</option>
+            <option value="CrossFit">CrossFit</option>
+            <option value="Hyrox">Hyrox</option>
+            <option value="CrossFit & Hyrox">CrossFit &amp; Hyrox</option>
+            <option value="Musculação">Musculação</option>
+            <option value="Kickboxing">Kickboxing</option>
+            <option value="Judô">Judô</option>
+            <option value="Jiu Jitsu Brasileiro">Jiu Jitsu Brasileiro</option>
+            <option value="Functional Kids">Functional Kids</option>
+            <option value="Zumba">Zumba</option>
+            <option value="Ginástica Rítmica">Ginástica Rítmica</option>
+            <option value="Weightlifting">Weightlifting</option>
+            <option value="G.A.P.">G.A.P.</option>
+          </select>
         </div>
       </div>
       <div class="form-row">
         <label>Pack / plano</label>
-        <input type="text" id="m-pack" placeholder="Ex: 12 aulas · Mensal…" />
+        <select id="m-pack">
+          <option value="">Selecciona…</option>
+          <option value="1× / semana — 35.000 AKZ">Grupo · 1× / semana — 35.000 AKZ</option>
+          <option value="2× / semana — 40.000 AKZ">Grupo · 2× / semana — 40.000 AKZ</option>
+          <option value="3× / semana — 45.000 AKZ (Mais popular)">Grupo · 3× / semana — 45.000 AKZ (Mais popular)</option>
+          <option value="4× / semana — 50.000 AKZ">Grupo · 4× / semana — 50.000 AKZ</option>
+          <option value="5× / semana — 55.000 AKZ">Grupo · 5× / semana — 55.000 AKZ</option>
+          <option value="7× / semana — 60.000 AKZ (Acesso total)">Grupo · 7× / semana — 60.000 AKZ (Acesso total)</option>
+          <option value="1× / semana (4 sessões) — 40.000 AKZ">PT · 1× / semana (4 sessões) — 40.000 AKZ</option>
+          <option value="2× / semana (8 sessões) — 80.000 AKZ">PT · 2× / semana (8 sessões) — 80.000 AKZ</option>
+          <option value="3× / semana (12 sessões) — 120.000 AKZ (Mais popular)">PT · 3× / semana (12 sessões) — 120.000 AKZ (Mais popular)</option>
+          <option value="4× / semana (16 sessões) — 160.000 AKZ">PT · 4× / semana (16 sessões) — 160.000 AKZ</option>
+          <option value="5× / semana (20 sessões) — 200.000 AKZ">PT · 5× / semana (20 sessões) — 200.000 AKZ</option>
+          <option value="6× / semana (24 sessões) — 240.000 AKZ (Melhor valor)">PT · 6× / semana (24 sessões) — 240.000 AKZ (Melhor valor)</option>
+          <option value="Aula de grupo (membro) — 7.500 AKZ">Avulsa · Aula de grupo (membro) — 7.500 AKZ</option>
+          <option value="Aula de grupo (visitante) — 10.000 AKZ">Avulsa · Aula de grupo (visitante) — 10.000 AKZ</option>
+          <option value="Sessão PT (membro) — 15.000 AKZ">Avulsa · Sessão PT (membro) — 15.000 AKZ</option>
+          <option value="Sessão PT (visitante) — 20.000 AKZ">Avulsa · Sessão PT (visitante) — 20.000 AKZ</option>
+          <option value="1× / semana (4 sessões) — 80.000 AKZ">Wilson · 1× / semana (4 sessões) — 80.000 AKZ</option>
+          <option value="2× / semana (8 sessões) — 160.000 AKZ">Wilson · 2× / semana (8 sessões) — 160.000 AKZ</option>
+          <option value="3× / semana (12 sessões) — 240.000 AKZ (Mais popular)">Wilson · 3× / semana (12 sessões) — 240.000 AKZ (Mais popular)</option>
+          <option value="4× / semana (16 sessões) — 320.000 AKZ">Wilson · 4× / semana (16 sessões) — 320.000 AKZ</option>
+          <option value="5× / semana (20 sessões) — 400.000 AKZ">Wilson · 5× / semana (20 sessões) — 400.000 AKZ</option>
+          <option value="6× / semana (24 sessões) — 480.000 AKZ (Melhor valor)">Wilson · 6× / semana (24 sessões) — 480.000 AKZ (Melhor valor)</option>
+          <option value="Sessão avulsa — Interno — 30.000 AKZ">Wilson · Sessão avulsa — Interno — 30.000 AKZ</option>
+          <option value="Sessão avulsa — Externo — 40.000 AKZ">Wilson · Sessão avulsa — Externo — 40.000 AKZ</option>
+        </select>
       </div>
       <div class="form-grid-2">
         <div class="form-row">
