@@ -1149,7 +1149,7 @@
       en: 'Scan the KWIK QR or use the code above.'
     },
     'sos.pay.entity': { pt: 'Entidade', en: 'Entity' },
-    'sos.pay.ref': { pt: 'Referência', en: 'Reference' },
+    'sos.pay.ref': { pt: 'Express', en: 'Express' },
     'sos.pay.paypay': { pt: 'Pagar com PayPay', en: 'Pay with PayPay' },
     'sos.pay.paypay.scan': {
       pt: 'Digitaliza o QR ou abre o botão PayPay no telemóvel.',
