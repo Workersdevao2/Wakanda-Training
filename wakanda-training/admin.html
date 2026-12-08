@@ -60,7 +60,13 @@
     <div class="admin-layout">
       <!-- Desktop left sidebar -->
       <aside class="admin-sidebar" aria-label="Navegação">
-        <div class="admin-sidebar-brand">WT Admin</div>
+        <div class="admin-sidebar-brand">
+          <img class="admin-brand-logo" src="images/logo-sm.jpg" width="36" height="36" alt="Wakanda Training" />
+          <div class="admin-brand-text">
+            <span class="admin-brand-name">Wakanda</span>
+            <span class="admin-brand-sub">Admin</span>
+          </div>
+        </div>
         <nav class="admin-sidebar-nav">
           <button type="button" class="admin-nav-item active" data-panel="dash"><span class="admin-nav-icon">▣</span><span class="admin-nav-label">Dashboard</span></button>
           <button type="button" class="admin-nav-item" data-panel="inbox"><span class="admin-nav-icon">✉</span><span class="admin-nav-label">Inbox</span><span class="admin-nav-badge" id="inbox-badge" hidden>0</span></button>
@@ -128,47 +134,51 @@
 
         <!-- Clients -->
         <section class="admin-panel" id="panel-clients">
-          <div class="admin-panel-header">
-            <h2>Clientes</h2>
-            <div class="clients-head-actions" style="display:flex;gap:0.4rem;flex-wrap:wrap;">
+          <div class="clients-page-head">
+            <div>
+              <h2 class="clients-page-title">Clientes</h2>
+              <p class="clients-desc">Pack, validade e aulas. Estados actualizam-se pelas datas. Converte inscrições a partir do Inbox.</p>
+            </div>
+            <div class="clients-head-actions">
               <button type="button" class="btn btn-sm btn-ghost" id="btn-export-clients">Exportar CSV</button>
               <button type="button" class="btn btn-sm btn-ghost" id="btn-copy-phones">Copiar telefones</button>
               <button type="button" class="btn btn-sm btn-solid" id="btn-new-client">+ Cliente</button>
               <button type="button" class="btn btn-sm btn-ghost" id="btn-refresh-clients">Actualizar</button>
             </div>
           </div>
-          <p class="text-muted" style="margin-bottom:0.75rem;font-size:0.85rem;">
-            Pack, validade e aulas. Estados actualizam-se pelas datas. Converte inscrições a partir do Inbox.
-          </p>
-          <div class="clients-summary" id="clients-summary"></div>
-          <div class="client-toolbar" style="display:flex;gap:0.5rem;flex-wrap:wrap;margin:0.75rem 0;">
-            <input type="search" id="client-search" placeholder="Pesquisar nome ou telefone… (/)" autocomplete="off" aria-label="Pesquisar clientes" style="flex:1;min-width:160px;" />
-            <select id="client-sort" aria-label="Ordenar">
-              <option value="priority">Prioridade (a expirar)</option>
-              <option value="name">Nome A–Z</option>
-              <option value="planEnd">Fim do plano</option>
-              <option value="recent">Mais recentes</option>
-            </select>
+
+          <div class="clients-sticky">
+            <div class="clients-summary" id="clients-summary"></div>
+            <div class="client-toolbar">
+              <input type="search" id="client-search" placeholder="Pesquisar nome ou telefone… (/)" autocomplete="off" aria-label="Pesquisar clientes" />
+              <select id="client-sort" aria-label="Ordenar">
+                <option value="priority">Prioridade (a expirar)</option>
+                <option value="name">Nome A–Z</option>
+                <option value="planEnd">Fim do plano</option>
+                <option value="recent">Mais recentes</option>
+              </select>
+            </div>
+            <div class="client-filters" id="client-filters">
+              <button type="button" class="client-filter active" data-filter="all">Todos</button>
+              <button type="button" class="client-filter" data-filter="activo">Activos</button>
+              <button type="button" class="client-filter" data-filter="a_expirar">A expirar</button>
+              <button type="button" class="client-filter" data-filter="expirado">Expirados</button>
+              <button type="button" class="client-filter" data-filter="pausado">Pausados</button>
+              <button type="button" class="client-filter" data-filter="arquivado">Arquivados</button>
+              <button type="button" class="client-filter" data-filter="trash">Lixeira</button>
+            </div>
           </div>
-          <div class="client-filters" id="client-filters" style="display:flex;gap:0.35rem;flex-wrap:wrap;margin-bottom:0.75rem;">
-            <button type="button" class="btn btn-sm btn-ghost client-filter active" data-filter="all">Todos</button>
-            <button type="button" class="btn btn-sm btn-ghost client-filter" data-filter="activo">Activos</button>
-            <button type="button" class="btn btn-sm btn-ghost client-filter" data-filter="a_expirar">A expirar</button>
-            <button type="button" class="btn btn-sm btn-ghost client-filter" data-filter="expirado">Expirados</button>
-            <button type="button" class="btn btn-sm btn-ghost client-filter" data-filter="pausado">Pausados</button>
-            <button type="button" class="btn btn-sm btn-ghost client-filter" data-filter="arquivado">Arquivados</button>
-            <button type="button" class="btn btn-sm btn-ghost client-filter" data-filter="trash">Lixeira</button>
-          </div>
-          <div class="bulk-bar bulk-bar-clients" id="clients-bulk-bar" style="display:none;gap:0.5rem;flex-wrap:wrap;align-items:center;margin-bottom:0.75rem;padding:0.5rem 0.75rem;border:1px solid #333;border-radius:8px;">
-            <label style="display:flex;align-items:center;gap:0.35rem;font-size:0.85rem;"><input type="checkbox" id="clients-select-all"> Seleccionar todos</label>
+
+          <div class="bulk-bar bulk-bar-clients" id="clients-bulk-bar" hidden>
+            <label class="bulk-select-label"><input type="checkbox" id="clients-select-all"> Seleccionar todos</label>
             <span class="bulk-count" id="clients-bulk-count">0</span>
             <button type="button" class="btn btn-sm btn-ghost" data-bulk="whatsapp">WhatsApp</button>
             <button type="button" class="btn btn-sm btn-ghost" data-bulk="suspend">Suspender</button>
             <button type="button" class="btn btn-sm btn-ghost" data-bulk="archive">Arquivar</button>
-            <button type="button" class="btn btn-sm btn-ghost" data-bulk="restore" id="bulk-restore-btn" style="display:none">Restaurar</button>
+            <button type="button" class="btn btn-sm btn-ghost" data-bulk="restore" id="bulk-restore-btn" hidden>Restaurar</button>
             <button type="button" class="btn btn-sm btn-danger" data-bulk="delete">Apagar</button>
           </div>
-          <div id="clients-list" class="client-list"></div>
+          <div id="clients-list" class="clients-list"></div>
         </section>
 
         <!-- Trainings / attendance -->
