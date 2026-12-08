@@ -1095,48 +1095,6 @@ async function d1SaveTrainingSheet(env, clientId, data, updatedBy) {
   return { clientId: String(clientId), data: data || {}, updatedAt: now, updatedBy: updatedBy || null };
 }
 
-async function d1ImportMembersFromKv(env) {
-  if (!env.SUBMISSIONS) return { imported: 0, skipped: 0, errors: [] };
-  const listed = await env.SUBMISSIONS.list({ prefix: 'mem_', limit: 1000 });
-  let imported = 0, skipped = 0;
-  const errors = [];
-  for (const key of listed.keys || []) {
-    try {
-      const raw = await env.SUBMISSIONS.get(key.name);
-      if (!raw) { skipped++; continue; }
-      const m = JSON.parse(raw);
-      const id = m.id || key.name;
-      // Map KV member → D1 client shape
-      const client = {
-        id,
-        name: m.nome || m.name || '',
-        phone: m.telefone || m.phone || null,
-        email: m.email || null,
-        tipo: m.tipo || null,
-        modalidade: m.modalidade || null,
-        pack: m.pack || null,
-        planName: m.pack || m.planName || null,
-        planStart: m.startDate || m.planStart || null,
-        planEnd: m.endDate || m.planEnd || null,
-        membershipStatus: m.status || m.membershipStatus || 'activo',
-        classesTotal: m.classesTotal != null ? m.classesTotal : null,
-        classesUsed: m.classesUsed != null ? m.classesUsed : 0,
-        taxaPaga: !!m.taxaPaga,
-        notes: m.notes || null,
-        fromSubmission: m.sourceSubmissionId || null,
-        createdAt: m.createdAt || new Date().toISOString()
-      };
-      if (!client.name) { skipped++; continue; }
-      await d1UpsertClient(env, client);
-      imported++;
-    } catch (e) {
-      errors.push({ key: key.name, error: (e && e.message) || String(e) });
-    }
-  }
-  await d1Audit(env, 'import_kv_members', 'system', '', 'imported=' + imported);
-  return { imported, skipped, errors: errors.slice(0, 20) };
-}
-
 async function handleListMembersFromD1(request, env, url) {
   const password = (url.searchParams.get('password') || '').trim();
   const auth = checkPassword(env, password);
@@ -1247,11 +1205,6 @@ async function handleAdminData(request, env) {
     if (action === 'save_training_sheet' && data && data.clientId) {
       const sheet = await d1SaveTrainingSheet(env, data.clientId, data.data || {}, adminName);
       return json({ ok: true, sheet });
-    }
-
-    if (action === 'import_members_from_kv') {
-      const result = await d1ImportMembersFromKv(env);
-      return json({ ok: true, ...result });
     }
 
     if (action === 'get_client_history' && data && data.clientId) {

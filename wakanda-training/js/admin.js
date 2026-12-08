@@ -2821,21 +2821,6 @@
     }
   }
 
-  async function importKvToD1() {
-    const ok = await adminConfirm(
-      'Importar KV → D1',
-      '<p>Copia os membros antigos (KV <code>mem_*</code>) para a base D1. Seguro repetir (upsert por id).</p>'
-    );
-    if (!ok) return;
-    try {
-      const data = await adminData('import_members_from_kv');
-      toast('Importados: ' + (data.imported || 0) + ' · ignorados: ' + (data.skipped || 0), 'success');
-      loadMembers();
-    } catch (e) {
-      toast('Erro: ' + e.message, 'error');
-    }
-  }
-
   async function runBulk(action) {
     const ids = Array.from(selectedClientIds);
     if (!ids.length) return;
@@ -3139,7 +3124,6 @@
     });
     $('#btn-export-clients')?.addEventListener('click', exportClientsCsv);
     $('#btn-copy-phones')?.addEventListener('click', copyClientPhones);
-    $('#btn-import-kv')?.addEventListener('click', importKvToD1);
     document.addEventListener('keydown', (e) => {
       if (e.key === '/' && !/INPUT|TEXTAREA|SELECT/.test((e.target && e.target.tagName) || '')) {
         const s = $('#client-search');

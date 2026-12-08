@@ -37,8 +37,6 @@ npx wrangler deploy
 
 Admin actions go through `POST /admin/data` with `{ password, action, data }`.
 
-Legacy KV members (`mem_*`) can be imported once via the admin button **Importar KV→D1**.
-
 ### Staff flow (clients)
 
 1. **Clientes** — search, filters (activos / a expirar / expirados / lixeira), bulk WhatsApp/suspend/archive/delete, export CSV

@@ -61,6 +61,6 @@ npx wrangler deploy
 |--------|------|------|
 | POST | `/admin/data` | Clients + trainings CRUD (password + action) |
 
-Actions: `d1_get_clients`, `update_client`, `delete_client`, `restore_client`, `add_training`, `delete_training`, `list_trainings`, `trainings_summary`, `get_training_sheet`, `save_training_sheet`, `import_members_from_kv`.
+Actions: `d1_get_clients`, `update_client`, `delete_client`, `restore_client`, `add_training`, `delete_training`, `list_trainings`, `trainings_summary`, `get_training_sheet`, `save_training_sheet`, `get_client_history`.
 
 Inbox/submissions remain on KV. Legacy `GET/POST /members` still works (reads D1 when bound).
