@@ -91,8 +91,8 @@ const PUBLISH_URL = 'https://wakanda-publish.workersdevao.workers.dev/publish';
 
 - Local first-login fallback: `wakanda2026` (change after handoff)
 - Production: only the Worker `ADMIN_PASSWORD` matters for publish / inbox / members
-- Session: `sessionStorage` always; `localStorage` when “Manter sessão neste dispositivo” is checked (default on)
-- Hard reload keeps the session unless the Worker returns **401** (wrong password). Network blips do not log the staff out.
+- Session: `sessionStorage` only (password + auth flag). No localStorage auth — shared gym devices. Hard reload keeps the session; full tab/PWA close requires login again.
+- Worker **401** (wrong password) forces re-login. Network blips do not log the staff out.
 
 ## Staff flow
 

@@ -5,11 +5,28 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="robots" content="noindex, nofollow" />
   <title>Admin | Wakanda Training</title>
+  <script>
+    /* Avoid login flash on hard reload when this tab still has a session */
+    (function () {
+      try {
+        if (
+          sessionStorage.getItem('wt_admin_auth') === '1' &&
+          sessionStorage.getItem('wt_publish_pwd')
+        ) {
+          document.documentElement.classList.add('admin-authed');
+        }
+      } catch (e) {}
+    })();
+  </script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Anton&family=Inter:wght@400;500&display=swap" rel="stylesheet" />
   <link rel="icon" type="image/jpeg" href="images/favicon.jpg" />
   <link rel="stylesheet" href="css/admin.css" />
+  <style>
+    html.admin-authed #admin-login { display: none !important; }
+    html.admin-authed #admin-shell { display: flex !important; }
+  </style>
 </head>
 <body class="admin-body">
 
@@ -33,10 +50,6 @@
             </svg>
           </button>
         </div>
-        <label class="admin-login-remember" for="login-remember">
-          <input type="checkbox" id="login-remember" checked />
-          <span>Manter sessão neste dispositivo</span>
-        </label>
         <button type="submit" class="btn btn-solid" style="width:100%;">Entrar</button>
       </form>
     </div>

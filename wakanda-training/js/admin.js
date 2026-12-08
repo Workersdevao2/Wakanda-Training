@@ -133,38 +133,47 @@
   }
 
   // ---------- Auth ----------
-  // AUTH_KEY alone is not enough — a stored API password is required (set only after Worker accepts it).
+  // Session only (same policy as Búzios): password + auth flag live in sessionStorage
+  // (survive hard reload, not full tab/PWA close). Never use localStorage for auth —
+  // shared gym/reception devices must not keep the admin password after close.
   const PUBLISH_PWD_KEY = 'wt_publish_pwd';
 
+  function stripLegacyLocalAuth() {
+    try {
+      localStorage.removeItem(AUTH_KEY);
+      localStorage.removeItem(PUBLISH_PWD_KEY);
+    } catch (e) {}
+  }
+
   function getAdminPassword() {
-    return (
-      sessionStorage.getItem(PUBLISH_PWD_KEY) ||
-      localStorage.getItem(PUBLISH_PWD_KEY) ||
-      ''
-    );
+    return sessionStorage.getItem(PUBLISH_PWD_KEY) || '';
   }
 
   function isAuthed() {
-    const flag =
-      sessionStorage.getItem(AUTH_KEY) === '1' ||
-      localStorage.getItem(AUTH_KEY) === '1';
-    return flag && !!getAdminPassword();
+    return sessionStorage.getItem(AUTH_KEY) === '1' && !!getAdminPassword();
   }
 
-  function setAuthed(remember) {
+  function setAuthed() {
     sessionStorage.setItem(AUTH_KEY, '1');
-    if (remember) localStorage.setItem(AUTH_KEY, '1');
-    else localStorage.removeItem(AUTH_KEY);
+    stripLegacyLocalAuth();
+    try {
+      document.documentElement.classList.add('admin-authed');
+    } catch (e) {}
   }
 
   function clearAuthFlags() {
     sessionStorage.removeItem(AUTH_KEY);
-    localStorage.removeItem(AUTH_KEY);
+    stripLegacyLocalAuth();
+    try {
+      document.documentElement.classList.remove('admin-authed');
+    } catch (e) {}
   }
 
   function clearPublishPassword() {
     sessionStorage.removeItem(PUBLISH_PWD_KEY);
-    localStorage.removeItem(PUBLISH_PWD_KEY);
+    try {
+      localStorage.removeItem(PUBLISH_PWD_KEY);
+    } catch (e) {}
   }
 
   function clearAllAuth() {
@@ -177,11 +186,12 @@
     location.reload();
   }
 
-  function setPublishPassword(pwd, remember) {
+  function setPublishPassword(pwd) {
     if (!pwd) return;
     sessionStorage.setItem(PUBLISH_PWD_KEY, pwd);
-    if (remember) localStorage.setItem(PUBLISH_PWD_KEY, pwd);
-    else localStorage.removeItem(PUBLISH_PWD_KEY);
+    try {
+      localStorage.removeItem(PUBLISH_PWD_KEY);
+    } catch (e) {}
   }
 
   /** Worker rejected password — kick back to login (no stale session). */
@@ -227,7 +237,6 @@
     const input = $('#login-password');
     const err = $('#login-error');
     const btn = $('#login-form button[type="submit"]');
-    const remember = $('#login-remember')?.checked;
     const pwd = (input?.value || '').trim();
     if (err) err.textContent = '';
     if (!pwd) {
@@ -248,8 +257,8 @@
     }
 
     if (result.ok) {
-      setAuthed(!!remember);
-      setPublishPassword(pwd, !!remember);
+      setAuthed();
+      setPublishPassword(pwd);
       showShell();
       loadAll();
       return;
@@ -258,8 +267,8 @@
     // Worker unreachable: allow exact local emergency password only (not any long string)
     if (result.reason === 'network' || result.reason === 'server') {
       if (pwd === LOCAL_FALLBACK_PASSWORD) {
-        setAuthed(!!remember);
-        setPublishPassword(pwd, !!remember);
+        setAuthed();
+        setPublishPassword(pwd);
         showShell();
         loadAll();
         if (err) {
@@ -283,6 +292,9 @@
   }
 
   function showShell() {
+    try {
+      document.documentElement.classList.add('admin-authed');
+    } catch (e) {}
     const login = $('#admin-login');
     if (login) {
       login.classList.add('hidden');
@@ -296,6 +308,9 @@
   }
 
   function showLoginOnly() {
+    try {
+      document.documentElement.classList.remove('admin-authed');
+    } catch (e) {}
     const shell = $('#admin-shell');
     if (shell) {
       shell.classList.remove('is-open');
@@ -2909,11 +2924,11 @@
   }
 
   async function restoreSessionOrLogin() {
-    // Stale flag without password (old “any 6+ char” sessions) → force login
-    const hadFlag =
-      sessionStorage.getItem(AUTH_KEY) === '1' ||
-      localStorage.getItem(AUTH_KEY) === '1';
-    if (hadFlag && !getAdminPassword()) {
+    // Drop any legacy “Manter sessão” keys from older builds (shared devices).
+    stripLegacyLocalAuth();
+
+    // Stale flag without password → force login
+    if (sessionStorage.getItem(AUTH_KEY) === '1' && !getAdminPassword()) {
       clearAllAuth();
     }
 
@@ -2925,13 +2940,6 @@
 
     // Re-check password with Worker so a wrong saved password cannot keep the panel open
     const pwd = getAdminPassword();
-    // Ensure password is in sessionStorage for this tab (survives hard reload)
-    if (pwd && !sessionStorage.getItem(PUBLISH_PWD_KEY)) {
-      sessionStorage.setItem(PUBLISH_PWD_KEY, pwd);
-    }
-    if (!sessionStorage.getItem(AUTH_KEY)) {
-      sessionStorage.setItem(AUTH_KEY, '1');
-    }
 
     // Optimistic UI: show shell immediately so hard refresh does not flash the login form
     showShell();

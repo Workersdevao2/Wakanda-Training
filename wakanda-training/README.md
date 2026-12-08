@@ -118,7 +118,7 @@ Benfica, Estrada Direita do BFA, frente ao condomínio Vila Vermont. Space and e
 - Inbox filters (exclusive): **Abertas | Tratadas | Doações | Todas**
 - Type label: `doacao` / `sos` → **Doação SOS**
 - Receipt: **Comprovativo** button / “Ver ficheiro” when `comprovativo_url` is present
-- Session: password in `sessionStorage` + optional `localStorage` (“Manter sessão”); hard reload keeps session unless Worker returns **401**
+- Session: password + auth flag in `sessionStorage` only (hard reload keeps session; full tab/PWA close → login again). No “Manter sessão” / localStorage auth — shared devices. Worker **401** forces re-login.
 
 ### Assets (under `images/`)
 
@@ -302,7 +302,7 @@ Worker code changes need `npx wrangler deploy` from `worker/` separately.
 - **Preçário:** pack cards + “Quero este pack” → Inscrição / WhatsApp  
 - **Inscrição (smart form):** fields depend on type; prefill via query params  
 - **SOS / doações:** payments + optional receipt upload + Admin Inbox filter **Doações**  
-- Admin session persists across hard reload (clears only on wrong password / logout)  
+- Admin session: `sessionStorage` only (survives hard reload; clears on full tab close, logout, or wrong password / 401)  
 
 ## Coaches (Sobre nós)
 
