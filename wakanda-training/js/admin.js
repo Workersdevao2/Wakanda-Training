@@ -473,6 +473,9 @@
     $$('.admin-panel').forEach((p) => p.classList.remove('active'));
     const panel = $('#panel-' + name);
     if (panel) panel.classList.add('active');
+    // Catalog sticky bar is for loja drafts/publish — hide on SOS (has its own publish)
+    const sticky = document.querySelector('.admin-sticky-bar');
+    if (sticky) sticky.hidden = name === 'sos';
     if (name === 'clients') loadMembers();
     if (name === 'trainings') loadTrainings();
     if (name === 'inbox') loadInbox();
