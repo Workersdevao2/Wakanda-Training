@@ -168,23 +168,23 @@
         <div class="grid-2" style="gap:1rem; max-width:52rem; margin:0 auto;">
           <div class="sos-pay-card" style="margin:0;">
             <h3 style="color:var(--gold); margin-bottom:0.35rem;">Pilar</h3>
-            <p style="font-size:1.4rem; font-weight:600; margin:0;">500.000 Kz<span style="font-size:0.85rem; font-weight:400; color:var(--text-muted);"> / mês</span></p>
+            <p style="font-size:1.4rem; font-weight:600; margin:0;">500.000 Kz</p>
           </div>
           <div class="sos-pay-card" style="margin:0;">
             <h3 style="color:var(--gold); margin-bottom:0.35rem;">Fundação</h3>
-            <p style="font-size:1.4rem; font-weight:600; margin:0;">1.000.000 Kz<span style="font-size:0.85rem; font-weight:400; color:var(--text-muted);"> / mês</span></p>
+            <p style="font-size:1.4rem; font-weight:600; margin:0;">1.000.000 Kz</p>
           </div>
           <div class="sos-pay-card" style="margin:0;">
             <h3 style="color:var(--gold); margin-bottom:0.35rem;">Estrutura</h3>
-            <p style="font-size:1.4rem; font-weight:600; margin:0;">5.000.000 Kz<span style="font-size:0.85rem; font-weight:400; color:var(--text-muted);"> / mês</span></p>
+            <p style="font-size:1.4rem; font-weight:600; margin:0;">5.000.000 Kz</p>
           </div>
           <div class="sos-pay-card" style="margin:0;">
             <h3 style="color:var(--gold); margin-bottom:0.35rem;">Reerguer</h3>
-            <p style="font-size:1.4rem; font-weight:600; margin:0;">10.000.000 Kz<span style="font-size:0.85rem; font-weight:400; color:var(--text-muted);"> / mês</span></p>
+            <p style="font-size:1.4rem; font-weight:600; margin:0;">10.000.000 Kz</p>
           </div>
           <div class="sos-pay-card" style="margin:0;">
             <h3 style="color:var(--gold); margin-bottom:0.35rem;">Lenda</h3>
-            <p style="font-size:1.4rem; font-weight:600; margin:0;">100.000.000 Kz<span style="font-size:0.85rem; font-weight:400; color:var(--text-muted);"> / mês</span></p>
+            <p style="font-size:1.4rem; font-weight:600; margin:0;">100.000.000 Kz</p>
           </div>
         </div>
       </div>
@@ -282,6 +282,24 @@
             </a>
             <p class="sos-pay-note" data-i18n="sos.pay.paypay.scan">Digitaliza o QR ou abre o botão PayPay no telemóvel.</p>
           </div>
+
+          <div class="sos-pay-card">
+            <h3>Wise (Europa)</h3>
+            <p data-i18n="sos.pay.holder">Titular</p>
+            <strong>Lília Freire</strong>
+            <p style="margin-top: 0.75rem;">Wise</p>
+            <strong>@liliaf62</strong>
+            <p style="margin-top: 0.75rem;"><span data-i18n="sos.pay.iban.label">IBAN</span></p>
+            <strong style="font-size: 0.95rem;">BE05 9672 6694 5275</strong>
+          </div>
+
+          <div class="sos-pay-card">
+            <h3>Atlântico Europa</h3>
+            <p data-i18n="sos.pay.holder">Titular</p>
+            <strong>Lília Freire</strong>
+            <p style="margin-top: 0.75rem;"><span data-i18n="sos.pay.iban.label">IBAN</span></p>
+            <strong style="font-size: 0.95rem;">PT50 0189 0004 9789 9510 0014 0</strong>
+          </div>
         </div>
 
         <!-- Confirmation form → admin inbox + WhatsApp -->
@@ -363,17 +381,23 @@
     </div>
   </section>
 
-  <!-- Videos (no titles — campaign clip + William message) -->
+  <!-- Videos: Relevo campaign first, then existing clips. Only in-view video plays. -->
   <section class="section" id="video" style="background: var(--surface);">
     <div class="container">
       <div class="sos-video-wrap">
-        <video autoplay muted loop playsinline controls preload="metadata" poster="images/sos-antes-agora.jpg">
+        <video muted loop playsinline controls preload="metadata" poster="images/sos-relevo-poster.jpg" data-sos-video>
+          <source src="images/sos-relevo.mp4" type="video/mp4" />
+          O teu browser não suporta vídeo HTML5.
+        </video>
+      </div>
+      <div class="sos-video-wrap" style="margin-top: 1.25rem;">
+        <video muted loop playsinline controls preload="metadata" poster="images/sos-video-poster.jpg" data-sos-video>
           <source src="images/sos-video.mp4" type="video/mp4" />
           O teu browser não suporta vídeo HTML5.
         </video>
       </div>
       <div class="sos-video-wrap" style="margin-top: 1.25rem;">
-        <video autoplay muted loop playsinline controls preload="metadata" poster="images/sos-antes-agora.jpg">
+        <video muted loop playsinline controls preload="metadata" poster="images/sos-william-poster.jpg" data-sos-video>
           <source src="images/sos-william.mp4" type="video/mp4" />
           O teu browser não suporta vídeo HTML5.
         </video>
@@ -439,6 +463,30 @@
     document.getElementById('form-doacao')?.addEventListener('submit', function () {
       // main.js will build a generic message; we enrich via data attributes if needed later
     }, { once: false });
+
+    // SOS videos: play only the one in view; pause when out of frame
+    (function () {
+      var videos = document.querySelectorAll('video[data-sos-video]');
+      if (!videos.length || !('IntersectionObserver' in window)) return;
+
+      var observer = new IntersectionObserver(function (entries) {
+        entries.forEach(function (entry) {
+          var v = entry.target;
+          if (entry.isIntersecting && entry.intersectionRatio >= 0.55) {
+            var playPromise = v.play();
+            if (playPromise && typeof playPromise.catch === 'function') {
+              playPromise.catch(function () { /* autoplay policy */ });
+            }
+          } else {
+            v.pause();
+          }
+        });
+      }, { threshold: [0, 0.55, 1] });
+
+      videos.forEach(function (v) {
+        observer.observe(v);
+      });
+    })();
   </script>
 </body>
 </html>
