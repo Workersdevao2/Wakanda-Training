@@ -995,11 +995,21 @@ function initWaForms() {
           const successEl = form.querySelector('#sos-form-success');
           if (successEl) {
             successEl.style.display = 'block';
-            let successMsg = en
-              ? 'Thank you! Your contribution was registered. We opened WhatsApp so you can confirm with the team.'
-              : 'Obrigado! A tua contribuição foi registada. Abrimos o WhatsApp para confirmares com a equipa.';
+            // Prefer live UI language (data-lang / toggle) over any earlier snapshot
+            const langNow =
+              (document.documentElement.getAttribute('data-lang') === 'en' ||
+                document.documentElement.getAttribute('data-lang') === 'pt')
+                ? document.documentElement.getAttribute('data-lang')
+                : (window.WakandaI18n && window.WakandaI18n.getLang
+                    ? window.WakandaI18n.getLang()
+                    : 'pt');
+            const successPt =
+              'Obrigado! A tua contribuição foi registada. Abrimos o WhatsApp para confirmares com a equipa.';
+            const successEn =
+              'Thank you! Your contribution was registered. We opened WhatsApp so you can confirm with the team.';
+            let successMsg = langNow === 'en' ? successEn : successPt;
             if (window.WakandaI18n && typeof window.WakandaI18n.t === 'function') {
-              const v = window.WakandaI18n.t('sos.form.success', lang);
+              const v = window.WakandaI18n.t('sos.form.success', langNow);
               if (v) successMsg = v;
             }
             successEl.textContent = successMsg;
