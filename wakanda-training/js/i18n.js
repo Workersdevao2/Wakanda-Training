@@ -1220,6 +1220,67 @@
       pt: 'Um negócio cai, mas a comunidade levanta. Obrigado por cada gesto.',
       en: 'A business may fall, but the community rises. Thank you for every gesture.'
     },
+
+    /* SOS — goal / tracker / levels / public list / EU payments / form success */
+    'sos.meta.h2': { pt: 'Meta · Progresso · Comunidade', en: 'Goal · Progress · Community' },
+    'sos.meta.lead': {
+      pt: 'Meta oficial: 500.000.000 Kz. Campanha recomendada: 3 meses. Cada contribuição e cada partilha conta.',
+      en: 'Official goal: 500.000.000 Kz. Recommended campaign: 3 months. Every contribution and every share counts.'
+    },
+    'sos.meta.raised': { pt: 'Já angariado', en: 'Raised so far' },
+    'sos.levels.h3': {
+      pt: 'Valores sugeridos de doação mensal',
+      en: 'Suggested monthly donation levels'
+    },
+    'sos.levels.lead': {
+      pt: 'Não é preciso ser herói. É preciso sermos muitos e consistentes. Escolhe o nível que fizer sentido para ti.',
+      en: 'You do not need to be a hero. We need many people, consistently. Choose the level that fits you.'
+    },
+    'sos.levels.solidario': { pt: 'Solidário', en: 'Supporter' },
+    'sos.levels.regular': { pt: 'Regular', en: 'Regular' },
+    'sos.levels.forte': { pt: 'Forte', en: 'Strong' },
+    'sos.levels.embaixador': { pt: 'Embaixador', en: 'Ambassador' },
+    'sos.levels.per_month': { pt: '/ mês', en: '/ month' },
+    'sos.levels.per_month_or_once': { pt: '/ mês ou único', en: '/ month or one-off' },
+    'sos.elevated.h3': {
+      pt: 'Níveis de compromisso mensal elevado',
+      en: 'Elevated monthly commitment levels'
+    },
+    'sos.elevated.lead': {
+      pt: 'Para quem quer assumir um papel maior na reconstrução. Valores mensais.',
+      en: 'For those who want a larger role in the rebuild. Monthly amounts.'
+    },
+    'sos.elevated.pilar': { pt: 'Pilar', en: 'Pillar' },
+    'sos.elevated.fundacao': { pt: 'Fundação', en: 'Foundation' },
+    'sos.elevated.estrutura': { pt: 'Estrutura', en: 'Structure' },
+    'sos.elevated.reerguer': { pt: 'Reerguer', en: 'Rebuild' },
+    'sos.elevated.lenda': { pt: 'Lenda', en: 'Legend' },
+    'sos.list.h3': { pt: 'Lista pública de doações', en: 'Public donation list' },
+    'sos.list.lead': {
+      pt: 'Transparência total. Nomes ou “Anónimo”. Actualizada quando houver novas confirmações.',
+      en: 'Full transparency. Names or “Anonymous”. Updated when new confirmations arrive.'
+    },
+    'sos.list.who': { pt: 'Quem', en: 'Who' },
+    'sos.list.amount': { pt: 'Valor', en: 'Amount' },
+    'sos.list.where': { pt: 'Onde', en: 'Where' },
+    'sos.list.empty': {
+      pt: 'Ainda sem doações confirmadas publicamente',
+      en: 'No publicly confirmed donations yet'
+    },
+    'sos.list.hint': {
+      pt: 'Queres aparecer na lista? Indica no formulário ou no WhatsApp. Preferes anónimo? Diz-nos.',
+      en: 'Want to appear on the list? Say so in the form or on WhatsApp. Prefer anonymous? Tell us.'
+    },
+    'sos.pay.wise.title': { pt: 'Wise (Europa)', en: 'Wise (Europe)' },
+    'sos.pay.wise.label': { pt: 'Wise', en: 'Wise' },
+    'sos.pay.atlantico.title': { pt: 'Atlântico Europa', en: 'Atlântico Europa' },
+    'sos.form.method.wise': { pt: 'Wise', en: 'Wise' },
+    'sos.form.method.atlantico': { pt: 'Atlântico Europa', en: 'Atlântico Europa' },
+    'sos.form.success': {
+      pt: 'Obrigado! A tua contribuição foi registada. Abrimos o WhatsApp para confirmares com a equipa.',
+      en: 'Thank you! Your contribution was registered. We opened WhatsApp so you can confirm with the team.'
+    },
+    'sos.form.amount.placeholder': { pt: 'ex: 10.000 KZ', en: 'e.g. 10.000 KZ' },
   };
 
   function getLang() {

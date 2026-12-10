@@ -983,6 +983,29 @@ function initWaForms() {
         page: location.pathname + location.search
       }).finally(() => {
         openWhatsApp(finalMessage);
+
+        // SOS donation: clear form + show confirmation
+        if (type === 'doacao' || type === 'sos') {
+          form.reset();
+          const statusEl = form.querySelector('#sos-receipt-status');
+          if (statusEl) {
+            statusEl.style.display = 'none';
+            statusEl.textContent = '';
+          }
+          const successEl = form.querySelector('#sos-form-success');
+          if (successEl) {
+            successEl.style.display = 'block';
+            let successMsg = en
+              ? 'Thank you! Your contribution was registered. We opened WhatsApp so you can confirm with the team.'
+              : 'Obrigado! A tua contribuição foi registada. Abrimos o WhatsApp para confirmares com a equipa.';
+            if (window.WakandaI18n && typeof window.WakandaI18n.t === 'function') {
+              const v = window.WakandaI18n.t('sos.form.success', lang);
+              if (v) successMsg = v;
+            }
+            successEl.textContent = successMsg;
+            successEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+          }
+        }
       });
     });
   });
