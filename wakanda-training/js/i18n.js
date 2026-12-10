@@ -1269,6 +1269,7 @@
     'sos.list.who': { pt: 'Quem', en: 'Who' },
     'sos.list.amount': { pt: 'Valor', en: 'Amount' },
     'sos.list.where': { pt: 'Onde', en: 'Where' },
+    'sos.list.date': { pt: 'Data', en: 'Date' },
     'sos.list.empty': {
       pt: 'Ainda sem doações confirmadas publicamente',
       en: 'No publicly confirmed donations yet'
