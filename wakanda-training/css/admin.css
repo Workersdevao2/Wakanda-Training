@@ -652,6 +652,10 @@ body.admin-body {
   gap: 0.5rem;
 }
 .admin-sticky-bar .btn { flex: 1; }
+/* SOS panel has its own publish — hide catalog sticky bar */
+.admin-sticky-bar.is-sos-hidden {
+  display: none !important;
+}
 
 /* ---- Toast ---- */
 .admin-toast {
