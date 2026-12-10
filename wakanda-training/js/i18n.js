@@ -1224,13 +1224,13 @@
     /* SOS — goal / tracker / levels / public list / EU payments / form success */
     'sos.meta.h2': { pt: 'Meta · Progresso · Comunidade', en: 'Goal · Progress · Community' },
     'sos.meta.lead': {
-      pt: 'Meta oficial: 500.000.000 Kz. Campanha recomendada: 3 meses. Cada contribuição e cada partilha conta.',
-      en: 'Official goal: 500.000.000 Kz. Recommended campaign: 3 months. Every contribution and every share counts.'
+      pt: 'Meta oficial: 500.000.000 Kz. Campanha: 3 meses. Cada contribuição e cada partilha conta.',
+      en: 'Official goal: 500.000.000 Kz. campaign: 3 months. Every contribution and every share counts.'
     },
     'sos.meta.raised': { pt: 'Já angariado', en: 'Raised so far' },
     'sos.levels.h3': {
-      pt: 'Valores sugeridos de doação mensal',
-      en: 'Suggested monthly donation levels'
+      pt: 'Valores sugeridos de doação',
+      en: 'Suggested donation levels'
     },
     'sos.levels.lead': {
       pt: 'Não é preciso ser herói. É preciso sermos muitos e consistentes. Escolhe o nível que fizer sentido para ti.',
@@ -1247,8 +1247,8 @@
       en: 'Elevated monthly commitment levels'
     },
     'sos.elevated.lead': {
-      pt: 'Para quem quer assumir um papel maior na reconstrução. Valores mensais.',
-      en: 'For those who want a larger role in the rebuild. Monthly amounts.'
+      pt: 'Para quem quer assumir um papel maior na reconstrução.',
+      en: 'For those who want a larger role in the rebuild.'
     },
     'sos.elevated.pilar': { pt: 'Pilar', en: 'Pillar' },
     'sos.elevated.fundacao': { pt: 'Fundação', en: 'Foundation' },
