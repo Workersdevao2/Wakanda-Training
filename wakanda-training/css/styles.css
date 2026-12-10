@@ -2458,8 +2458,12 @@ body.has-sticky-cart {
 .price-subh {
   font-size: 1rem;
   font-weight: 500;
-  margin: 0 0 0.75rem;
+  margin: var(--space-lg) 0 0.75rem;
   letter-spacing: 0.02em;
+}
+/* First subhead under a section H2 stays tight to the header */
+.section-header + .price-subh {
+  margin-top: 0;
 }
 .price-hint {
   font-size: 0.88rem;

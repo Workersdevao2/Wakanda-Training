@@ -792,7 +792,11 @@
       en: 'Account holder: Corpos Malhados — Prestação de Serviços, Lda'
     },
     'price.pay.number': { pt: 'Número', en: 'Number' },
-    'price.pay.receipt': { pt: 'Envia o comprovativo aqui:', en: 'Send the receipt here:' },
+    'price.pay.receipt': { pt: 'Após pagar, envia o comprovativo:', en: 'After paying, send the receipt:' },
+    'price.pay.paypay.merchant': {
+      pt: 'Corpos Malhados Prestação de Serviços (SU), Lda',
+      en: 'Corpos Malhados Prestação de Serviços (SU), Lda'
+    },
     'price.pay.open.wa': { pt: 'Abrir WhatsApp', en: 'Open WhatsApp' },
     'price.faq.h3': { pt: 'Perguntas rápidas', en: 'Quick questions' },
     'price.faq.1': {
@@ -1153,6 +1157,10 @@
     'sos.pay.entity': { pt: 'Entidade', en: 'Entity' },
     'sos.pay.ref': { pt: 'Express', en: 'Express' },
     'sos.pay.paypay': { pt: 'Pagar com PayPay', en: 'Pay with PayPay' },
+    'sos.pay.paypay.merchant': {
+      pt: 'Corpos Malhados Prestação de Serviços (SU), Lda',
+      en: 'Corpos Malhados Prestação de Serviços (SU), Lda'
+    },
     'sos.pay.paypay.scan': {
       pt: 'Digitaliza o QR ou abre o botão PayPay no telemóvel.',
       en: 'Scan the QR or open the PayPay button on your phone.'
