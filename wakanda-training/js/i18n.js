@@ -1240,11 +1240,9 @@
     'sos.levels.regular': { pt: 'Regular', en: 'Regular' },
     'sos.levels.forte': { pt: 'Forte', en: 'Strong' },
     'sos.levels.embaixador': { pt: 'Embaixador', en: 'Ambassador' },
-    'sos.levels.per_month': { pt: '/ mês', en: '/ month' },
-    'sos.levels.per_month_or_once': { pt: '/ mês ou único', en: '/ month or one-off' },
     'sos.elevated.h3': {
-      pt: 'Níveis de compromisso mensal elevado',
-      en: 'Elevated monthly commitment levels'
+      pt: 'Níveis de compromisso elevado',
+      en: 'Elevated commitment levels'
     },
     'sos.elevated.lead': {
       pt: 'Para quem quer assumir um papel maior na reconstrução.',
