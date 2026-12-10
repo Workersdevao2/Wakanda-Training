@@ -12,6 +12,8 @@
  * POST /members              — legacy KV create/update
  * POST /members/delete       — legacy KV delete
  * POST /media/delete         — admin password + publicId → Cloudinary destroy
+ * GET  /sos-donations        — public SOS donation list + progress (KV)
+ * POST /sos-donations        — admin password + full payload → KV
  * GET  /health
  *
  * Secrets: ADMIN_PASSWORD, CLOUDINARY_*
@@ -96,6 +98,14 @@ export default {
 
       if (request.method === 'POST' && path === '/media/delete') {
         return handleMediaDelete(request, env);
+      }
+
+      if (request.method === 'GET' && path === '/sos-donations') {
+        return handleGetSosDonations(env);
+      }
+
+      if (request.method === 'POST' && path === '/sos-donations') {
+        return handleSaveSosDonations(request, env);
       }
 
       return json({ error: 'Not found' }, 404);
@@ -628,6 +638,127 @@ function json(obj, status = 200) {
       ...CORS_HEADERS
     }
   });
+}
+
+/* ---------- SOS public donations (KV) ---------- */
+const SOS_DONATIONS_KV_KEY = 'sos_donations_latest';
+const SOS_DEFAULT_GOAL = 500000000;
+
+const SOS_SEED = {
+  updatedAt: '2026-12-10T19:00:00.000Z',
+  goal: SOS_DEFAULT_GOAL,
+  donations: [
+    {
+      id: 'd_seed_anon_2m',
+      name: 'Doador anónimo',
+      amount: 2000000,
+      where: 'Angola',
+      date: '10/12/2026',
+      level: 'fundacao',
+      anonymous: true
+    },
+    {
+      id: 'd_seed_leticia',
+      name: 'Letícia Monteiro',
+      amount: 25000,
+      where: 'Angola',
+      date: '10/12/2026',
+      level: 'forte',
+      anonymous: false
+    }
+  ]
+};
+
+function normalizeSosDonationsPayload(input) {
+  const goal = Number(input && input.goal);
+  const list = Array.isArray(input && input.donations) ? input.donations : [];
+  const donations = list
+    .map((row, i) => {
+      if (!row || typeof row !== 'object') return null;
+      const amount = Number(row.amount);
+      if (!Number.isFinite(amount) || amount <= 0) return null;
+      const anonymous = !!row.anonymous;
+      let name = String(row.name || '').trim().slice(0, 120);
+      if (anonymous || !name) name = 'Doador anónimo';
+      const where = String(row.where || 'Angola').trim().slice(0, 80) || 'Angola';
+      const date = String(row.date || '').trim().slice(0, 32) || '';
+      const level = String(row.level || '').trim().slice(0, 32) || levelFromAmount(amount);
+      const id = String(row.id || '').trim().slice(0, 64) || ('d_' + Date.now().toString(36) + '_' + i);
+      return { id, name, amount: Math.round(amount), where, date, level, anonymous };
+    })
+    .filter(Boolean);
+
+  return {
+    updatedAt: new Date().toISOString(),
+    goal: Number.isFinite(goal) && goal > 0 ? Math.round(goal) : SOS_DEFAULT_GOAL,
+    donations
+  };
+}
+
+function levelFromAmount(amount) {
+  const n = Number(amount) || 0;
+  if (n >= 100000000) return 'lenda';
+  if (n >= 10000000) return 'reerguer';
+  if (n >= 5000000) return 'estrutura';
+  if (n >= 1000000) return 'fundacao';
+  if (n >= 500000) return 'pilar';
+  if (n >= 100000) return 'embaixador';
+  if (n >= 25000) return 'forte';
+  if (n >= 10000) return 'regular';
+  return 'solidario';
+}
+
+async function handleGetSosDonations(env) {
+  try {
+    if (!env.SUBMISSIONS) {
+      return json({ error: 'KV not configured' }, 503);
+    }
+    const raw = await env.SUBMISSIONS.get(SOS_DONATIONS_KV_KEY);
+    if (raw) {
+      return new Response(raw, {
+        status: 200,
+        headers: {
+          'Content-Type': 'application/json; charset=utf-8',
+          'Cache-Control': 'public, max-age=15, stale-while-revalidate=60',
+          ...CORS_HEADERS
+        }
+      });
+    }
+    // First read: seed with confirmed donations so public page is never empty after deploy
+    const seeded = JSON.stringify(SOS_SEED);
+    try {
+      await env.SUBMISSIONS.put(SOS_DONATIONS_KV_KEY, seeded);
+    } catch (_) {}
+    return new Response(seeded, {
+      status: 200,
+      headers: {
+        'Content-Type': 'application/json; charset=utf-8',
+        'Cache-Control': 'public, max-age=15, stale-while-revalidate=60',
+        ...CORS_HEADERS
+      }
+    });
+  } catch (err) {
+    return json({ error: err.message || 'SOS donations failed' }, 500);
+  }
+}
+
+async function handleSaveSosDonations(request, env) {
+  try {
+    if (!env.SUBMISSIONS) {
+      return json({ error: 'KV not configured' }, 503);
+    }
+    const body = await request.json();
+    const password = (body.password || '').trim();
+    const auth = checkPassword(env, password);
+    if (!auth.ok) return json({ error: auth.error }, auth.status);
+
+    const normalized = normalizeSosDonationsPayload(body);
+    const payload = JSON.stringify(normalized);
+    await env.SUBMISSIONS.put(SOS_DONATIONS_KV_KEY, payload);
+    return json({ ok: true, updatedAt: normalized.updatedAt, count: normalized.donations.length, total: normalized.donations.reduce((s, d) => s + d.amount, 0) });
+  } catch (err) {
+    return json({ error: err.message || 'Save SOS donations failed' }, 500);
+  }
 }
 
 

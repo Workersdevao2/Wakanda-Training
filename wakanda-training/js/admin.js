@@ -10,6 +10,7 @@
   const ADMIN_DATA_URL = API_BASE + '/admin/data';
   const PUBLISH_URL = API_BASE + '/publish';
   const CATALOG_API = API_BASE + '/catalog'; // KV-backed (not Cloudinary CDN)
+  const SOS_DONATIONS_URL = API_BASE + '/sos-donations';
   const CLOUD_NAME = 'ogtzpc3v';
   const UPLOAD_PRESET = 'wakanda_unsigned'; // create in Cloudinary dashboard (unsigned)
   const CLOUD_FOLDER = 'wakanda-training';
@@ -475,6 +476,7 @@
     if (name === 'clients') loadMembers();
     if (name === 'trainings') loadTrainings();
     if (name === 'inbox') loadInbox();
+    if (name === 'sos') loadSosDonations();
   }
 
   function initTabs() {
@@ -1861,6 +1863,237 @@
     });
   }
 
+  // ---------- SOS public donations ----------
+  let sosDonations = [];
+  let sosGoal = 500000000;
+
+  const SOS_LEVEL_LABELS = {
+    solidario: 'Solidário',
+    regular: 'Regular',
+    forte: 'Forte',
+    embaixador: 'Embaixador',
+    pilar: 'Pilar',
+    fundacao: 'Fundação',
+    estrutura: 'Estrutura',
+    reerguer: 'Reerguer',
+    lenda: 'Lenda'
+  };
+
+  function sosLevelFromAmount(amount) {
+    const n = Number(amount) || 0;
+    if (n >= 100000000) return 'lenda';
+    if (n >= 10000000) return 'reerguer';
+    if (n >= 5000000) return 'estrutura';
+    if (n >= 1000000) return 'fundacao';
+    if (n >= 500000) return 'pilar';
+    if (n >= 100000) return 'embaixador';
+    if (n >= 25000) return 'forte';
+    if (n >= 10000) return 'regular';
+    return 'solidario';
+  }
+
+  function formatSosKz(n) {
+    const v = Math.round(Number(n) || 0);
+    return v.toLocaleString('pt-PT') + ' Kz';
+  }
+
+  function todayDdMmYyyy() {
+    const d = new Date();
+    const dd = String(d.getDate()).padStart(2, '0');
+    const mm = String(d.getMonth() + 1).padStart(2, '0');
+    return dd + '/' + mm + '/' + d.getFullYear();
+  }
+
+  function parseDdMmYyyy(s) {
+    const m = String(s || '').trim().match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+    if (!m) return 0;
+    return new Date(Number(m[3]), Number(m[2]) - 1, Number(m[1])).getTime() || 0;
+  }
+
+  function sortedSosDonations() {
+    return [...sosDonations].sort((a, b) => {
+      const tb = parseDdMmYyyy(b.date);
+      const ta = parseDdMmYyyy(a.date);
+      if (tb !== ta) return tb - ta;
+      return String(b.id || '').localeCompare(String(a.id || ''));
+    });
+  }
+
+  function updateSosSummary() {
+    const total = sosDonations.reduce((s, d) => s + (Number(d.amount) || 0), 0);
+    const pct = sosGoal > 0 ? (total / sosGoal) * 100 : 0;
+    const pctLabel = pct < 0.05 && total > 0 ? pct.toFixed(2).replace('.', ',') : pct.toFixed(1).replace('.', ',');
+    if ($('#sos-sum-total')) $('#sos-sum-total').textContent = formatSosKz(total);
+    if ($('#sos-sum-goal')) $('#sos-sum-goal').textContent = formatSosKz(sosGoal);
+    if ($('#sos-sum-pct')) $('#sos-sum-pct').textContent = pctLabel + '%';
+    if ($('#sos-sum-count')) $('#sos-sum-count').textContent = String(sosDonations.length);
+  }
+
+  function renderSosDonations() {
+    const list = $('#sos-donation-list');
+    if (!list) return;
+    updateSosSummary();
+    const rows = sortedSosDonations();
+    if (!rows.length) {
+      list.innerHTML = '<p class="text-muted">Nenhuma doação pública ainda. Adiciona acima e publica.</p>';
+      return;
+    }
+    list.innerHTML = rows
+      .map((d) => {
+        const level = SOS_LEVEL_LABELS[d.level] || d.level || '';
+        return (
+          '<article class="inbox-card is-open" data-sos-id="' +
+          esc(d.id) +
+          '">' +
+          '<div class="inbox-card-top">' +
+          '<strong>' +
+          esc(d.name) +
+          '</strong>' +
+          '<span class="inbox-meta">' +
+          esc(d.date || '—') +
+          (level ? ' · ' + esc(level) : '') +
+          '</span>' +
+          '</div>' +
+          '<div class="inbox-fields">' +
+          '<div><strong>Valor:</strong> ' +
+          esc(formatSosKz(d.amount)) +
+          '</div>' +
+          '<div><strong>Onde:</strong> ' +
+          esc(d.where || 'Angola') +
+          '</div>' +
+          (d.anonymous ? '<div><strong>Anónimo:</strong> sim</div>' : '') +
+          '</div>' +
+          '<div class="inbox-actions">' +
+          '<button type="button" class="btn btn-sm btn-ghost" data-sos-edit="' +
+          esc(d.id) +
+          '">Editar</button>' +
+          '<button type="button" class="btn btn-sm btn-ghost" data-sos-del="' +
+          esc(d.id) +
+          '">Remover</button>' +
+          '</div>' +
+          '</article>'
+        );
+      })
+      .join('');
+  }
+
+  async function loadSosDonations() {
+    const list = $('#sos-donation-list');
+    try {
+      const res = await fetch(SOS_DONATIONS_URL + '?t=' + Date.now(), { cache: 'no-store' });
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      const data = await res.json();
+      sosGoal = Number(data.goal) > 0 ? Number(data.goal) : 500000000;
+      sosDonations = Array.isArray(data.donations) ? data.donations : [];
+      renderSosDonations();
+    } catch (e) {
+      if (list) list.innerHTML = '<p class="text-muted">Não foi possível carregar doações: ' + esc(e.message) + '</p>';
+      toast('Erro ao carregar doações SOS: ' + e.message, 'error');
+    }
+  }
+
+  function clearSosForm() {
+    const idEl = $('#sos-edit-id');
+    if (idEl) idEl.value = '';
+    if ($('#sos-f-name')) $('#sos-f-name').value = '';
+    if ($('#sos-f-amount')) $('#sos-f-amount').value = '';
+    if ($('#sos-f-where')) $('#sos-f-where').value = 'Angola';
+    if ($('#sos-f-date')) $('#sos-f-date').value = todayDdMmYyyy();
+    if ($('#sos-f-level')) $('#sos-f-level').value = '';
+    if ($('#sos-f-anon')) $('#sos-f-anon').checked = false;
+    const addBtn = $('#btn-sos-add');
+    if (addBtn) addBtn.textContent = 'Adicionar à lista';
+    const clearBtn = $('#btn-sos-clear');
+    if (clearBtn) clearBtn.hidden = true;
+  }
+
+  function fillSosForm(d) {
+    if (!d) return;
+    if ($('#sos-edit-id')) $('#sos-edit-id').value = d.id || '';
+    if ($('#sos-f-name')) $('#sos-f-name').value = d.anonymous ? '' : d.name || '';
+    if ($('#sos-f-amount')) $('#sos-f-amount').value = d.amount != null ? String(d.amount) : '';
+    if ($('#sos-f-where')) $('#sos-f-where').value = d.where || 'Angola';
+    if ($('#sos-f-date')) $('#sos-f-date').value = d.date || todayDdMmYyyy();
+    if ($('#sos-f-level')) $('#sos-f-level').value = d.level || '';
+    if ($('#sos-f-anon')) $('#sos-f-anon').checked = !!d.anonymous;
+    const addBtn = $('#btn-sos-add');
+    if (addBtn) addBtn.textContent = 'Guardar alterações';
+    const clearBtn = $('#btn-sos-clear');
+    if (clearBtn) clearBtn.hidden = false;
+  }
+
+  function addOrUpdateSosFromForm() {
+    const amount = Number($('#sos-f-amount')?.value);
+    if (!Number.isFinite(amount) || amount <= 0) {
+      toast('Indica um valor válido em Kz', 'error');
+      return;
+    }
+    const anonymous = !!$('#sos-f-anon')?.checked;
+    let name = String($('#sos-f-name')?.value || '').trim();
+    if (anonymous || !name) {
+      name = 'Doador anónimo';
+    }
+    const where = String($('#sos-f-where')?.value || 'Angola').trim() || 'Angola';
+    const date = String($('#sos-f-date')?.value || '').trim() || todayDdMmYyyy();
+    const levelOverride = String($('#sos-f-level')?.value || '').trim();
+    const level = levelOverride || sosLevelFromAmount(amount);
+    const editId = String($('#sos-edit-id')?.value || '').trim();
+
+    if (editId) {
+      const idx = sosDonations.findIndex((d) => d.id === editId);
+      if (idx >= 0) {
+        sosDonations[idx] = {
+          ...sosDonations[idx],
+          name,
+          amount: Math.round(amount),
+          where,
+          date,
+          level,
+          anonymous
+        };
+      }
+    } else {
+      sosDonations.push({
+        id: 'd_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 7),
+        name,
+        amount: Math.round(amount),
+        where,
+        date,
+        level,
+        anonymous
+      });
+    }
+    clearSosForm();
+    renderSosDonations();
+    toast(editId ? 'Doação actualizada (ainda não publicada)' : 'Doação na lista (ainda não publicada)');
+  }
+
+  async function publishSosDonations() {
+    const pwd = ensureAdminPassword();
+    if (!pwd) return;
+    try {
+      const res = await fetch(SOS_DONATIONS_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          password: pwd,
+          goal: sosGoal,
+          donations: sosDonations
+        })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        if (res.status === 401) forceReLogin('Password incorrecta');
+        toast(data.error || 'Falha ao publicar doações', 'error');
+        return;
+      }
+      toast('Doações publicadas em /sos · total ' + formatSosKz(data.total || 0));
+      await loadSosDonations();
+    } catch (e) {
+      toast('Erro de rede: ' + e.message, 'error');
+    }
+  }
+
   // ---------- Inbox (form submissions) ----------
   function ensureAdminPassword() {
     let pwd = getAdminPassword();
@@ -3077,6 +3310,30 @@
         inboxFilter = btn.dataset.filter || 'open';
         renderInbox();
       });
+    });
+
+    // SOS donations
+    if ($('#sos-f-date') && !$('#sos-f-date').value) {
+      $('#sos-f-date').value = todayDdMmYyyy();
+    }
+    $('#btn-refresh-sos')?.addEventListener('click', loadSosDonations);
+    $('#btn-publish-sos')?.addEventListener('click', publishSosDonations);
+    $('#btn-sos-add')?.addEventListener('click', addOrUpdateSosFromForm);
+    $('#btn-sos-clear')?.addEventListener('click', clearSosForm);
+    $('#sos-donation-list')?.addEventListener('click', (e) => {
+      const editBtn = e.target.closest('[data-sos-edit]');
+      const delBtn = e.target.closest('[data-sos-del]');
+      if (editBtn) {
+        const id = editBtn.getAttribute('data-sos-edit');
+        const row = sosDonations.find((d) => d.id === id);
+        if (row) fillSosForm(row);
+      }
+      if (delBtn) {
+        const id = delBtn.getAttribute('data-sos-del');
+        sosDonations = sosDonations.filter((d) => d.id !== id);
+        renderSosDonations();
+        toast('Removida da lista local — publica para actualizar o site');
+      }
     });
 
     // Clients

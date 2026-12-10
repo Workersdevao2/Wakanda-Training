@@ -70,6 +70,7 @@
         <nav class="admin-sidebar-nav">
           <button type="button" class="admin-nav-item active" data-panel="dash"><span class="admin-nav-icon">▣</span><span class="admin-nav-label">Dashboard</span></button>
           <button type="button" class="admin-nav-item" data-panel="inbox"><span class="admin-nav-icon">✉</span><span class="admin-nav-label">Inbox</span><span class="admin-nav-badge" id="inbox-badge" hidden>0</span></button>
+          <button type="button" class="admin-nav-item" data-panel="sos"><span class="admin-nav-icon">♥</span><span class="admin-nav-label">SOS Doações</span></button>
           <button type="button" class="admin-nav-item" data-panel="clients"><span class="admin-nav-icon">◎</span><span class="admin-nav-label">Clientes</span></button>
           <button type="button" class="admin-nav-item" data-panel="trainings"><span class="admin-nav-icon">☰</span><span class="admin-nav-label">Treinos</span></button>
           <button type="button" class="admin-nav-item" data-panel="products"><span class="admin-nav-icon">▣</span><span class="admin-nav-label">Produtos</span></button>
@@ -130,6 +131,76 @@
             Inscrições, perguntas, contactos e doações SOS. O cliente também recebe a mensagem no WhatsApp.
           </p>
           <div id="inbox-list" class="inbox-list"></div>
+        </section>
+
+        <!-- SOS public donations -->
+        <section class="admin-panel" id="panel-sos">
+          <div class="admin-panel-header">
+            <h2>SOS · Doações públicas</h2>
+            <div style="display:flex;gap:0.4rem;flex-wrap:wrap;">
+              <button type="button" class="btn btn-sm btn-ghost" id="btn-refresh-sos">Actualizar</button>
+              <button type="button" class="btn btn-sm btn-solid" id="btn-publish-sos">Publicar na página SOS</button>
+            </div>
+          </div>
+          <p class="text-muted" style="margin-bottom:1rem;font-size:0.85rem;">
+            Lista pública em <strong>/sos</strong>. O total e a barra de progresso actualizam-se automaticamente. Nome + valor bastam; Onde, Data e nível são opcionais.
+          </p>
+          <div class="sos-admin-summary" id="sos-admin-summary" style="display:flex;flex-wrap:wrap;gap:1rem;margin-bottom:1.25rem;padding:0.85rem 1rem;border:1px solid var(--border, #333);border-radius:8px;">
+            <div><span class="text-muted" style="font-size:0.8rem;">Total público</span><div id="sos-sum-total" style="font-weight:600;font-size:1.15rem;">—</div></div>
+            <div><span class="text-muted" style="font-size:0.8rem;">Meta</span><div id="sos-sum-goal" style="font-weight:600;">500.000.000 Kz</div></div>
+            <div><span class="text-muted" style="font-size:0.8rem;">Progresso</span><div id="sos-sum-pct" style="font-weight:600;">—</div></div>
+            <div><span class="text-muted" style="font-size:0.8rem;">Doações</span><div id="sos-sum-count" style="font-weight:600;">0</div></div>
+          </div>
+
+          <div class="sos-admin-form" style="margin-bottom:1.5rem;padding:1rem;border:1px solid var(--border, #333);border-radius:8px;">
+            <h3 style="margin:0 0 0.75rem;font-size:1rem;">Adicionar / editar</h3>
+            <input type="hidden" id="sos-edit-id" value="" />
+            <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:0.75rem;">
+              <div>
+                <label for="sos-f-name" style="display:block;font-size:0.8rem;margin-bottom:0.25rem;">Nome</label>
+                <input type="text" id="sos-f-name" placeholder="Nome público" autocomplete="off" />
+              </div>
+              <div>
+                <label for="sos-f-amount" style="display:block;font-size:0.8rem;margin-bottom:0.25rem;">Valor (Kz)</label>
+                <input type="number" id="sos-f-amount" min="1" step="1" placeholder="25000" />
+              </div>
+              <div>
+                <label for="sos-f-where" style="display:block;font-size:0.8rem;margin-bottom:0.25rem;">Onde</label>
+                <input type="text" id="sos-f-where" value="Angola" placeholder="Angola" />
+              </div>
+              <div>
+                <label for="sos-f-date" style="display:block;font-size:0.8rem;margin-bottom:0.25rem;">Data (DD/MM/AAAA)</label>
+                <input type="text" id="sos-f-date" placeholder="10/12/2026" />
+              </div>
+              <div>
+                <label for="sos-f-level" style="display:block;font-size:0.8rem;margin-bottom:0.25rem;">Nível</label>
+                <select id="sos-f-level">
+                  <option value="">Auto (pelo valor)</option>
+                  <option value="solidario">Solidário</option>
+                  <option value="regular">Regular</option>
+                  <option value="forte">Forte</option>
+                  <option value="embaixador">Embaixador</option>
+                  <option value="pilar">Pilar</option>
+                  <option value="fundacao">Fundação</option>
+                  <option value="estrutura">Estrutura</option>
+                  <option value="reerguer">Reerguer</option>
+                  <option value="lenda">Lenda</option>
+                </select>
+              </div>
+              <div style="display:flex;align-items:flex-end;gap:0.5rem;padding-bottom:0.15rem;">
+                <label style="display:flex;align-items:center;gap:0.4rem;font-size:0.9rem;cursor:pointer;">
+                  <input type="checkbox" id="sos-f-anon" />
+                  Anónimo
+                </label>
+              </div>
+            </div>
+            <div style="display:flex;flex-wrap:wrap;gap:0.5rem;margin-top:0.85rem;">
+              <button type="button" class="btn btn-sm btn-solid" id="btn-sos-add">Adicionar à lista</button>
+              <button type="button" class="btn btn-sm btn-ghost" id="btn-sos-clear" hidden>Cancelar edição</button>
+            </div>
+          </div>
+
+          <div id="sos-donation-list" class="inbox-list"></div>
         </section>
 
         <!-- Clients -->
@@ -332,6 +403,14 @@
           <li><strong>Converter em cliente</strong> preenche o formulário de membros a partir da inscrição.</li>
         </ul>
 
+        <h3>SOS · Doações públicas</h3>
+        <ul>
+          <li>Adiciona nome e valor (Onde, Data e nível são opcionais).</li>
+          <li>Marca <strong>Anónimo</strong> para aparecer como “Doador anónimo”.</li>
+          <li>O total e a barra de progresso em <strong>/sos</strong> calculam-se sozinhos.</li>
+          <li>Carrega em <strong>Publicar na página SOS</strong> para o site actualizar.</li>
+        </ul>
+
         <h3>Clientes</h3>
         <ul>
           <li>Regista nome, contacto, pack, modalidade e datas de validade.</li>
@@ -378,6 +457,7 @@
     <nav class="admin-bottom-nav" aria-label="Navegação móvel">
       <button type="button" class="admin-nav-item active" data-panel="dash"><span class="admin-nav-icon">▣</span><span class="admin-nav-label">Home</span></button>
       <button type="button" class="admin-nav-item" data-panel="inbox"><span class="admin-nav-icon">✉</span><span class="admin-nav-label">Inbox</span><span class="admin-nav-badge" id="inbox-badge-mobile" hidden>0</span></button>
+      <button type="button" class="admin-nav-item" data-panel="sos"><span class="admin-nav-icon">♥</span><span class="admin-nav-label">SOS</span></button>
       <button type="button" class="admin-nav-item" data-panel="clients"><span class="admin-nav-icon">◎</span><span class="admin-nav-label">Clientes</span></button>
       <button type="button" class="admin-nav-item" data-panel="trainings"><span class="admin-nav-icon">☰</span><span class="admin-nav-label">Treinos</span></button>
       <button type="button" class="admin-nav-item" data-panel="products"><span class="admin-nav-icon">▣</span><span class="admin-nav-label">Loja</span></button>
