@@ -143,13 +143,18 @@
             </div>
           </div>
           <p class="text-muted" style="margin-bottom:1rem;font-size:0.85rem;">
-            Lista pública em <strong>/sos</strong>. O total e a barra de progresso actualizam-se automaticamente. Nome + valor bastam; Onde, Data e nível são opcionais.
+            Lista pública em <strong>/sos</strong>. Percentagem = total usado ÷ meta (automática). Podes definir um <strong>total manual</strong> quando houver transferências que não entram na lista pública.
           </p>
-          <div class="sos-admin-summary" id="sos-admin-summary" style="display:flex;flex-wrap:wrap;gap:1rem;margin-bottom:1.25rem;padding:0.85rem 1rem;border:1px solid var(--border, #333);border-radius:8px;">
-            <div><span class="text-muted" style="font-size:0.8rem;">Total público</span><div id="sos-sum-total" style="font-weight:600;font-size:1.15rem;">—</div></div>
+          <div class="sos-admin-summary" id="sos-admin-summary" style="display:flex;flex-wrap:wrap;gap:1rem;margin-bottom:1.25rem;padding:0.85rem 1rem;border:1px solid var(--border, #333);border-radius:8px;align-items:flex-end;">
+            <div><span class="text-muted" style="font-size:0.8rem;">Soma da lista</span><div id="sos-sum-total" style="font-weight:600;font-size:1.15rem;">—</div></div>
             <div><span class="text-muted" style="font-size:0.8rem;">Meta</span><div id="sos-sum-goal" style="font-weight:600;">500.000.000 Kz</div></div>
-            <div><span class="text-muted" style="font-size:0.8rem;">Progresso</span><div id="sos-sum-pct" style="font-weight:600;">—</div></div>
+            <div><span class="text-muted" style="font-size:0.8rem;">Progresso (site)</span><div id="sos-sum-pct" style="font-weight:600;">—</div></div>
             <div><span class="text-muted" style="font-size:0.8rem;">Doações</span><div id="sos-sum-count" style="font-weight:600;">0</div></div>
+            <div style="min-width:11rem;">
+              <label for="sos-manual-raised" class="text-muted" style="display:block;font-size:0.8rem;margin-bottom:0.25rem;">Total angariado (manual)</label>
+              <input type="number" id="sos-manual-raised" min="0" step="1" placeholder="Deixar vazio = usar soma da lista" style="width:100%;max-width:12rem;padding:0.4rem 0.5rem;border:1px solid var(--border,#333);border-radius:6px;background:var(--surface,#111);color:inherit;" />
+              <div id="sos-sum-effective" class="text-muted" style="font-size:0.75rem;margin-top:0.25rem;">Site usa: —</div>
+            </div>
           </div>
 
           <div class="sos-admin-form" style="margin-bottom:1.5rem;padding:1rem;border:1px solid var(--border, #333);border-radius:8px;">
@@ -407,7 +412,8 @@
         <ul>
           <li>Adiciona nome e valor (Onde, Data e nível são opcionais).</li>
           <li>Marca <strong>Anónimo</strong> para aparecer como “Doador anónimo”.</li>
-          <li>O total e a barra de progresso em <strong>/sos</strong> calculam-se sozinhos.</li>
+          <li><strong>Total angariado (manual)</strong>: preenche quando quiseres forçar o número no site (ex.: Multicaixa que não entram na lista). Deixa vazio para usar a soma da lista.</li>
+          <li>A percentagem e a barra em <strong>/sos</strong> calculam-se automaticamente a partir do total usado (manual ou soma).</li>
           <li>Carrega em <strong>Publicar na página SOS</strong> para o site actualizar.</li>
         </ul>
 

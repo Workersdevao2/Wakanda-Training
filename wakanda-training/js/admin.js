@@ -1870,6 +1870,7 @@
   // ---------- SOS public donations ----------
   let sosDonations = [];
   let sosGoal = 500000000;
+  let sosManualRaised = null; // null / ≤0 → public page uses sum of list
 
   const SOS_LEVEL_LABELS = {
     solidario: 'Solidário',
@@ -1924,13 +1925,29 @@
   }
 
   function updateSosSummary() {
-    const total = sosDonations.reduce((s, d) => s + (Number(d.amount) || 0), 0);
-    const pct = sosGoal > 0 ? (total / sosGoal) * 100 : 0;
-    const pctLabel = pct < 0.05 && total > 0 ? pct.toFixed(2).replace('.', ',') : pct.toFixed(1).replace('.', ',');
-    if ($('#sos-sum-total')) $('#sos-sum-total').textContent = formatSosKz(total);
+    const listTotal = sosDonations.reduce((s, d) => s + (Number(d.amount) || 0), 0);
+    // Prefer value currently in the input (user may have typed but not yet published)
+    const inputVal = $('#sos-manual-raised') ? Number($('#sos-manual-raised').value) : NaN;
+    const manual =
+      Number.isFinite(inputVal) && inputVal > 0
+        ? Math.round(inputVal)
+        : sosManualRaised != null && sosManualRaised > 0
+          ? sosManualRaised
+          : null;
+    const effective = manual != null ? manual : listTotal;
+    const pct = sosGoal > 0 ? (effective / sosGoal) * 100 : 0;
+    const pctLabel =
+      pct < 0.05 && effective > 0 ? pct.toFixed(2).replace('.', ',') : pct.toFixed(1).replace('.', ',');
+    if ($('#sos-sum-total')) $('#sos-sum-total').textContent = formatSosKz(listTotal);
     if ($('#sos-sum-goal')) $('#sos-sum-goal').textContent = formatSosKz(sosGoal);
     if ($('#sos-sum-pct')) $('#sos-sum-pct').textContent = pctLabel + '%';
     if ($('#sos-sum-count')) $('#sos-sum-count').textContent = String(sosDonations.length);
+    if ($('#sos-sum-effective')) {
+      $('#sos-sum-effective').textContent =
+        manual != null
+          ? 'Site usa: ' + formatSosKz(manual) + ' (manual)'
+          : 'Site usa: ' + formatSosKz(listTotal) + ' (soma da lista)';
+    }
   }
 
   function renderSosDonations() {
@@ -1989,6 +2006,11 @@
       const data = await res.json();
       sosGoal = Number(data.goal) > 0 ? Number(data.goal) : 500000000;
       sosDonations = Array.isArray(data.donations) ? data.donations : [];
+      const m = Number(data.manualRaised);
+      sosManualRaised = Number.isFinite(m) && m > 0 ? Math.round(m) : null;
+      if ($('#sos-manual-raised')) {
+        $('#sos-manual-raised').value = sosManualRaised != null ? String(sosManualRaised) : '';
+      }
       renderSosDonations();
     } catch (e) {
       if (list) list.innerHTML = '<p class="text-muted">Não foi possível carregar doações: ' + esc(e.message) + '</p>';
@@ -2076,12 +2098,23 @@
     const pwd = ensureAdminPassword();
     if (!pwd) return;
     try {
+      const rawManual = $('#sos-manual-raised') ? String($('#sos-manual-raised').value || '').trim() : '';
+      let manualRaised = null;
+      if (rawManual !== '') {
+        const m = Number(rawManual);
+        if (!Number.isFinite(m) || m < 0) {
+          toast('Total manual inválido — usa um número ≥ 0 ou deixa vazio', 'error');
+          return;
+        }
+        manualRaised = m > 0 ? Math.round(m) : null;
+      }
       const res = await fetch(SOS_DONATIONS_URL, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           password: pwd,
           goal: sosGoal,
+          manualRaised,
           donations: sosDonations
         })
       });
@@ -2091,7 +2124,12 @@
         toast(data.error || 'Falha ao publicar doações', 'error');
         return;
       }
-      toast('Doações publicadas em /sos · total ' + formatSosKz(data.total || 0));
+      const used = data.effectiveTotal != null ? data.effectiveTotal : data.total || 0;
+      toast(
+        'Publicado em /sos · site mostra ' +
+          formatSosKz(used) +
+          (data.manualRaised != null ? ' (manual)' : ' (soma da lista)')
+      );
       await loadSosDonations();
     } catch (e) {
       toast('Erro de rede: ' + e.message, 'error');
@@ -3324,6 +3362,7 @@
     $('#btn-publish-sos')?.addEventListener('click', publishSosDonations);
     $('#btn-sos-add')?.addEventListener('click', addOrUpdateSosFromForm);
     $('#btn-sos-clear')?.addEventListener('click', clearSosForm);
+    $('#sos-manual-raised')?.addEventListener('input', updateSosSummary);
     $('#sos-donation-list')?.addEventListener('click', (e) => {
       const editBtn = e.target.closest('[data-sos-edit]');
       const delBtn = e.target.closest('[data-sos-del]');

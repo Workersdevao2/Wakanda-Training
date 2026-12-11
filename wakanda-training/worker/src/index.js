@@ -645,8 +645,9 @@ const SOS_DONATIONS_KV_KEY = 'sos_donations_latest';
 const SOS_DEFAULT_GOAL = 500000000;
 
 const SOS_SEED = {
-  updatedAt: '2026-12-10T19:00:00.000Z',
+  updatedAt: '2026-12-11T14:00:00.000Z',
   goal: SOS_DEFAULT_GOAL,
+  manualRaised: null,
   donations: [
     {
       id: 'd_seed_anon_2m',
@@ -665,7 +666,22 @@ const SOS_SEED = {
       date: '10/12/2026',
       level: 'forte',
       anonymous: false
-    }
+    },
+    // Multicaixa Express recebidas (vídeo 10–11/12) — anónimas
+    { id: 'd_seed_50k', name: 'Doador anónimo', amount: 50000, where: 'Angola', date: '08/12/2026', level: 'forte', anonymous: true },
+    { id: 'd_seed_35k', name: 'Doador anónimo', amount: 35000, where: 'Angola', date: '08/12/2026', level: 'forte', anonymous: true },
+    { id: 'd_seed_30k', name: 'Doador anónimo', amount: 30000, where: 'Angola', date: '09/12/2026', level: 'forte', anonymous: true },
+    { id: 'd_seed_10k_ontem', name: 'Doador anónimo', amount: 10000, where: 'Angola', date: '09/12/2026', level: 'regular', anonymous: true },
+    { id: 'd_seed_10k', name: 'Doador anónimo', amount: 10000, where: 'Angola', date: '10/12/2026', level: 'regular', anonymous: true },
+    { id: 'd_seed_5k', name: 'Doador anónimo', amount: 5000, where: 'Angola', date: '10/12/2026', level: 'solidario', anonymous: true },
+    { id: 'd_seed_2k_a', name: 'Doador anónimo', amount: 2000, where: 'Angola', date: '10/12/2026', level: 'solidario', anonymous: true },
+    { id: 'd_seed_2k_b', name: 'Doador anónimo', amount: 2000, where: 'Angola', date: '10/12/2026', level: 'solidario', anonymous: true },
+    { id: 'd_seed_1k_a', name: 'Doador anónimo', amount: 1000, where: 'Angola', date: '10/12/2026', level: 'solidario', anonymous: true },
+    { id: 'd_seed_1k_b', name: 'Doador anónimo', amount: 1000, where: 'Angola', date: '10/12/2026', level: 'solidario', anonymous: true },
+    { id: 'd_seed_1k_c', name: 'Doador anónimo', amount: 1000, where: 'Angola', date: '10/12/2026', level: 'solidario', anonymous: true },
+    { id: 'd_seed_1k_d', name: 'Doador anónimo', amount: 1000, where: 'Angola', date: '10/12/2026', level: 'solidario', anonymous: true },
+    { id: 'd_seed_1k_e', name: 'Doador anónimo', amount: 1000, where: 'Angola', date: '10/12/2026', level: 'solidario', anonymous: true },
+    { id: 'd_seed_200', name: 'Doador anónimo', amount: 200, where: 'Angola', date: '10/12/2026', level: 'solidario', anonymous: true }
   ]
 };
 
@@ -688,9 +704,18 @@ function normalizeSosDonationsPayload(input) {
     })
     .filter(Boolean);
 
+  // Optional manual override for the public "Já angariado" total.
+  // When null / missing / ≤ 0 the public page falls back to sum(donations).
+  let manualRaised = null;
+  if (input && input.manualRaised != null && input.manualRaised !== '') {
+    const m = Number(input.manualRaised);
+    if (Number.isFinite(m) && m > 0) manualRaised = Math.round(m);
+  }
+
   return {
     updatedAt: new Date().toISOString(),
     goal: Number.isFinite(goal) && goal > 0 ? Math.round(goal) : SOS_DEFAULT_GOAL,
+    manualRaised,
     donations
   };
 }
@@ -755,7 +780,19 @@ async function handleSaveSosDonations(request, env) {
     const normalized = normalizeSosDonationsPayload(body);
     const payload = JSON.stringify(normalized);
     await env.SUBMISSIONS.put(SOS_DONATIONS_KV_KEY, payload);
-    return json({ ok: true, updatedAt: normalized.updatedAt, count: normalized.donations.length, total: normalized.donations.reduce((s, d) => s + d.amount, 0) });
+    const listTotal = normalized.donations.reduce((s, d) => s + d.amount, 0);
+    const effective =
+      normalized.manualRaised != null && normalized.manualRaised > 0
+        ? normalized.manualRaised
+        : listTotal;
+    return json({
+      ok: true,
+      updatedAt: normalized.updatedAt,
+      count: normalized.donations.length,
+      total: listTotal,
+      manualRaised: normalized.manualRaised,
+      effectiveTotal: effective
+    });
   } catch (err) {
     return json({ error: err.message || 'Save SOS donations failed' }, 500);
   }
