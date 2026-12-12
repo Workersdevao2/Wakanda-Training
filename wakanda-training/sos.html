@@ -405,10 +405,20 @@
     </div>
   </section>
 
-  <!-- Videos: Relevo campaign first, then existing clips. Only in-view video plays. -->
+  <!-- Videos: Como doar first, then campaign clips. Only in-view video plays. -->
   <section class="section" id="video" style="background: var(--surface);">
     <div class="container">
+      <h2 style="text-align:center; margin-bottom:0.5rem; font-size:1.35rem;" data-i18n="sos.videos.howto">Como fazer a tua doação</h2>
+      <p style="text-align:center; color:var(--text-muted); max-width:36rem; margin:0 auto 1.25rem; font-size:0.95rem;" data-i18n="sos.videos.howto.lead">
+        Passo a passo para contribuir pela campanha SOS Wakanda Training.
+      </p>
       <div class="sos-video-wrap">
+        <video loop playsinline controls preload="metadata" poster="images/sos-como-doar-poster.jpg" data-sos-video>
+          <source src="images/sos-como-doar.mp4" type="video/mp4" />
+          O teu browser não suporta vídeo HTML5.
+        </video>
+      </div>
+      <div class="sos-video-wrap" style="margin-top: 1.25rem;">
         <video loop playsinline controls preload="metadata" poster="images/sos-relevo-poster.jpg" data-sos-video>
           <source src="images/sos-relevo.mp4" type="video/mp4" />
           O teu browser não suporta vídeo HTML5.
