@@ -13,3 +13,6 @@
 
 # Catch-all for any other old /pages/ paths
 /pages/*                   /:splat         301
+
+# QR / short link → SOS confirmation form (query, not hash — scanners strip #)
+/doar                      /sos?go=doar    302

@@ -492,6 +492,33 @@
   <script src="js/i18n.js"></script>
   <script src="js/main.js"></script>
   <script>
+    // QR / deep-link: ?go=doar or #doar → scroll to confirmation form
+    (function () {
+      function shouldGoDoar() {
+        try {
+          if (new URLSearchParams(window.location.search).get('go') === 'doar') return true;
+        } catch (e) {}
+        var h = (window.location.hash || '').replace(/^#/, '');
+        return h === 'doar' || h === 'form-doacao' || h === 'contribuir';
+      }
+      function scrollToDoar() {
+        var el = document.getElementById('doar') || document.getElementById('form-doacao') || document.getElementById('contribuir');
+        if (!el) return;
+        el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        var nome = document.getElementById('sos-nome');
+        if (nome) {
+          try { nome.focus({ preventScroll: true }); } catch (e) { try { nome.focus(); } catch (e2) {} }
+        }
+      }
+      if (!shouldGoDoar()) return;
+      if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', function () { setTimeout(scrollToDoar, 100); });
+      } else {
+        setTimeout(scrollToDoar, 100);
+      }
+      window.addEventListener('load', function () { setTimeout(scrollToDoar, 250); });
+    })();
+
     // Hide success banner when user edits the form again
     (function () {
       var form = document.getElementById('form-doacao');
