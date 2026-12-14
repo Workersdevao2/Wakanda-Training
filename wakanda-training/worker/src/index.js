@@ -1007,9 +1007,29 @@ function rowToClient(r) {
   client.computedStatus = memberStatusFromDates({
     status: client.membershipStatus,
     startDate: client.planStart,
-    endDate: client.planEnd
+    endDate: client.planEnd,
+    classesTotal: client.classesTotal,
+    classesUsed: client.classesUsed
   });
   return client;
+}
+
+/** Derived membership status for clients (D1 list / admin UI). */
+function memberStatusFromDates(m) {
+  if (m.status === 'pausado' || m.status === 'cancelado' || m.status === 'arquivado') {
+    return m.status;
+  }
+  if (m.endDate) {
+    const end = new Date(m.endDate + 'T23:59:59');
+    const now = new Date();
+    if (end < now) return 'expirado';
+    const days = (end - now) / (1000 * 60 * 60 * 24);
+    if (days <= 7) return 'a_expirar';
+  }
+  if (m.classesTotal != null && m.classesUsed != null && m.classesUsed >= m.classesTotal) {
+    return 'esgotado';
+  }
+  return m.status === 'activo' || !m.status ? 'activo' : m.status;
 }
 
 function trainingRowFromDb(r) {
