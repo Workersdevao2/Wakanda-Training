@@ -16,10 +16,10 @@ database_id = "749f58e8-f40b-41c2-a4f0-40ed9cfe1d0e"
 migrations_dir = "migrations"
 
 # KV removed after D1 cutover. For one-shot migrate only, temporarily restore:
-# [[kv_namespaces]]
-# binding = "SUBMISSIONS"
-# id = "8c1cb8293aae4fc6bb0cb5e5d11e08e1"
-# preview_id = "8c1cb8293aae4fc6bb0cb5e5d11e08e1"
+[[kv_namespaces]]
+binding = "SUBMISSIONS"
+id = "8c1cb8293aae4fc6bb0cb5e5d11e08e1"
+preview_id = "8c1cb8293aae4fc6bb0cb5e5d11e08e1"
 # Then POST /admin/migrate-kv with { "password": "..." }, then remove again and redeploy.
 
 # Secrets (CLI only — never commit):
