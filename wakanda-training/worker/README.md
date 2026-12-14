@@ -34,7 +34,6 @@ Admin Inbox filters **Doações** client-side on `type === 'doacao' || type === 
 | POST | `/admin/data` | admin | Clients + trainings CRUD |
 | GET | `/sos-donations` | public | SOS list + progress |
 | POST | `/sos-donations` | admin | Save SOS payload |
-| POST | `/admin/migrate-kv` | admin | One-shot KV→D1 (temporary) |
 | POST | `/media/delete` | admin | Cloudinary destroy |
 
 Legacy `POST /members` and `POST /members/delete` return **410** — use `/admin/data`.
@@ -66,10 +65,3 @@ Migrations:
 
 `d1_get_clients`, `update_client`, `delete_client`, `restore_client`, `add_training`, `delete_training`, `list_trainings`, `trainings_summary`, `get_training_sheet`, `save_training_sheet`, `get_client_history`, `auth`.
 
-### KV → D1 cutover (once)
-
-1. Apply migration `0002` remote  
-2. Temporarily restore `[[kv_namespaces]]` in `wrangler.toml`, deploy  
-3. `POST /admin/migrate-kv` with `{ "password": "..." }`  
-4. Remove KV block, redeploy  
-5. Unbind/delete the KV namespace in the dashboard when verified  

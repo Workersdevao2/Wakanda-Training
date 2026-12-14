@@ -12,7 +12,6 @@
  * POST /media/delete         — admin password + publicId → Cloudinary destroy
  * GET  /sos-donations        — public SOS donation list + progress (D1)
  * POST /sos-donations        — admin password + full payload → D1
- * POST /admin/migrate-kv     — one-shot KV→D1 (optional; requires temporary KV binding)
  * GET  /health
  *
  * Secrets: ADMIN_PASSWORD, CLOUDINARY_*
@@ -97,11 +96,6 @@ export default {
 
       if (request.method === 'POST' && path === '/sos-donations') {
         return handleSaveSosDonations(request, env);
-      }
-
-      // One-shot cutover helper (optional KV binding). Remove after production migrate.
-      if (request.method === 'POST' && path === '/admin/migrate-kv') {
-        return handleMigrateKv(request, env);
       }
 
       return json({ error: 'Not found' }, 404);
@@ -731,105 +725,6 @@ async function handleSaveSosDonations(request, env) {
   } catch (err) {
     return json({ error: err.message || 'Save SOS donations failed' }, 500);
   }
-}
-
-/**
- * One-shot KV → D1 migrate (admin password).
- * Requires temporary SUBMISSIONS KV binding on the Worker. Remove route after cutover.
- */
-async function handleMigrateKv(request, env) {
-  if (!env.DB) return json({ error: 'D1 not configured' }, 503);
-  if (!env.SUBMISSIONS) {
-    return json({
-      error: 'KV binding SUBMISSIONS not present. Re-add [[kv_namespaces]] temporarily, deploy, run migrate, then remove KV.'
-    }, 503);
-  }
-
-  const body = await request.json().catch(() => ({}));
-  const auth = checkPassword(env, (body.password || '').trim());
-  if (!auth.ok) return json({ error: auth.error }, auth.status);
-
-  const stats = { submissions: 0, sos: false, catalog: false, membersSkipped: 0, errors: [] };
-
-  // 1) sub_* → submissions
-  try {
-    const listed = await env.SUBMISSIONS.list({ prefix: 'sub_', limit: 1000 });
-    for (const key of listed.keys || []) {
-      try {
-        const raw = await env.SUBMISSIONS.get(key.name);
-        if (!raw) continue;
-        const row = JSON.parse(raw);
-        const id = String(row.id || key.name);
-        const type = String(row.type || 'form').slice(0, 64);
-        const createdAt = row.createdAt || row.created_at || new Date().toISOString();
-        const handled = row.handled ? 1 : 0;
-        const handledAt = row.handledAt || row.handled_at || null;
-        const fieldsJson = JSON.stringify(row.fields && typeof row.fields === 'object' ? row.fields : {});
-        const message = row.message != null ? String(row.message).slice(0, 8000) : null;
-        const page = row.page != null ? String(row.page).slice(0, 300) : null;
-        const ua = row.ua != null ? String(row.ua).slice(0, 200) : null;
-        await env.DB.prepare(
-          `INSERT INTO submissions (id, type, created_at, handled, handled_at, fields_json, message, page, ua, deleted_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NULL)
-           ON CONFLICT(id) DO UPDATE SET
-             type = excluded.type,
-             created_at = excluded.created_at,
-             handled = excluded.handled,
-             handled_at = excluded.handled_at,
-             fields_json = excluded.fields_json,
-             message = excluded.message,
-             page = excluded.page,
-             ua = excluded.ua`
-        )
-          .bind(id, type, createdAt, handled, handledAt, fieldsJson, message, page, ua)
-          .run();
-        stats.submissions += 1;
-      } catch (e) {
-        stats.errors.push('sub ' + key.name + ': ' + (e && e.message));
-      }
-    }
-  } catch (e) {
-    stats.errors.push('list sub_*: ' + (e && e.message));
-  }
-
-  // 2) sos_donations_latest → sos_meta + sos_donations
-  try {
-    const sosRaw = await env.SUBMISSIONS.get('sos_donations_latest');
-    if (sosRaw) {
-      const parsed = JSON.parse(sosRaw);
-      const normalized = normalizeSosDonationsPayload(parsed);
-      if (parsed.updatedAt) normalized.updatedAt = parsed.updatedAt;
-      await sosWriteToD1(env, normalized);
-      stats.sos = true;
-    }
-  } catch (e) {
-    stats.errors.push('sos: ' + (e && e.message));
-  }
-
-  // 3) catalog_latest → catalog_cache
-  try {
-    const catRaw = await env.SUBMISSIONS.get('catalog_latest');
-    if (catRaw) {
-      JSON.parse(catRaw); // validate
-      await env.DB.prepare(
-        `INSERT INTO catalog_cache (id, payload, updated_at) VALUES (1, ?, ?)
-         ON CONFLICT(id) DO UPDATE SET payload = excluded.payload, updated_at = excluded.updated_at`
-      )
-        .bind(catRaw, new Date().toISOString())
-        .run();
-      stats.catalog = true;
-    }
-  } catch (e) {
-    stats.errors.push('catalog: ' + (e && e.message));
-  }
-
-  // 4) mem_* — do not auto-insert into clients (shape differs; use admin convert). Count only.
-  try {
-    const memListed = await env.SUBMISSIONS.list({ prefix: 'mem_', limit: 500 });
-    stats.membersSkipped = (memListed.keys || []).length;
-  } catch (_) {}
-
-  return json({ ok: true, migrated: stats });
 }
 
 /* ========================================================================
