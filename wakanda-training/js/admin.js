@@ -9,7 +9,7 @@
   const API_BASE = 'https://wakanda-publish.workersdevao.workers.dev';
   const ADMIN_DATA_URL = API_BASE + '/admin/data';
   const PUBLISH_URL = API_BASE + '/publish';
-  const CATALOG_API = API_BASE + '/catalog'; // KV-backed (not Cloudinary CDN)
+  const CATALOG_API = API_BASE + '/catalog'; // Worker / D1 cache (not Cloudinary CDN)
   const SOS_DONATIONS_URL = API_BASE + '/sos-donations';
   const CLOUD_NAME = 'qcyzyqdm';
   const UPLOAD_PRESET = 'forever_unsigned'; // create in Cloudinary dashboard (unsigned)
@@ -359,7 +359,7 @@
   }
 
   async function loadRemoteCatalog() {
-    // Worker /catalog first (fresh KV). Cloudinary unversioned raw is often CDN-stale for days.
+    // Worker /catalog first (fresh D1 cache). Cloudinary unversioned raw is often CDN-stale for days.
     const urls = [
       CATALOG_API + '?t=' + Date.now(),
       CATALOG_V1 + '?t=' + Date.now()
@@ -2397,24 +2397,11 @@
       return;
     }
     try {
-      // Prefer D1 via /admin/data; fall back to legacy /members
-      let data;
-      try {
-        data = await adminData('d1_get_clients');
-        members = (data.clients || []).map((m) => {
-          m.computedStatus = m.computedStatus || memberComputedStatus(m);
-          return m;
-        });
-      } catch (e) {
-        if (String(e.message || '').includes('D1 not configured')) {
-          const res = await fetch(API_BASE + '/members?password=' + encodeURIComponent(pwd), { cache: 'no-store' });
-          data = await res.json();
-          if (!res.ok) throw new Error(data.error || 'Falha');
-          members = data.members || [];
-        } else {
-          throw e;
-        }
-      }
+      const data = await adminData('d1_get_clients');
+      members = (data.clients || []).map((m) => {
+        m.computedStatus = m.computedStatus || memberComputedStatus(m);
+        return m;
+      });
       renderMembers();
       renderDashboard();
     } catch (e) {
@@ -2745,27 +2732,7 @@
       toast('Cliente guardado', 'success');
     } catch (e) {
       if (e.message === 'Unauthorized') return;
-      // Fallback: legacy KV members endpoint
-      try {
-        const pwd = ensureAdminPassword();
-        const res = await fetch(API_BASE + '/members', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ password: pwd, member: payload })
-        });
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.error || 'Falha');
-        const saved = data.member;
-        const idx = members.findIndex((m) => m.id === saved.id);
-        if (idx >= 0) members[idx] = saved;
-        else members.unshift(saved);
-        closeMemberModal();
-        renderMembers();
-        renderDashboard();
-        toast('Cliente guardado (KV)', 'success');
-      } catch (e2) {
-        toast('Erro: ' + e2.message, 'error');
-      }
+      toast('Erro: ' + e.message, 'error');
     }
   }
 

@@ -707,7 +707,7 @@ function initHeroSlider() {
 
 
 /* =====================================================
-   Form → Admin inbox (Worker KV) + WhatsApp
+   Form → Admin inbox (Worker / D1) + WhatsApp
    ===================================================== */
 const WT_API_BASE = 'https://wakanda-publish.workersdevao.workers.dev';
 
@@ -985,7 +985,7 @@ function initWaForms() {
 
       const finalMessage = message.trim();
 
-      // Save to admin inbox (Worker + KV), then open WhatsApp
+      // Save to admin inbox (Worker / D1), then open WhatsApp
       submitFormToAdmin({
         type: type || 'form',
         fields: data,
@@ -1329,7 +1329,7 @@ function initWaForms() {
 const WT_CLOUD = 'qcyzyqdm';
 const WT_FOLDER = 'wakanda-training';
 const WT_WORKER = 'https://wakanda-publish.workersdevao.workers.dev';
-// Worker /catalog is source of truth (KV). Cloudinary unversioned raw is CDN-cached ~30 days.
+// Worker /catalog is source of truth (D1 cache). Cloudinary unversioned raw is CDN-cached ~30 days.
 const WT_CATALOG_API = WT_WORKER + '/catalog';
 const WT_CATALOG_URL = `https://res.cloudinary.com/${WT_CLOUD}/raw/upload/${WT_FOLDER}/catalog.json`;
 const WT_CATALOG_V1 = `https://res.cloudinary.com/${WT_CLOUD}/raw/upload/v1/${WT_FOLDER}/catalog.json`;

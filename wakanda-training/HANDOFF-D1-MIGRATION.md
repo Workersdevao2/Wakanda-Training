@@ -1,6 +1,6 @@
 # HANDOFF — KV → D1 full cutover (Wakanda Training)
 
-**Status:** Plan locked by product owner (2026-12-14). Implementation not started (or in progress — update this section when coding begins).
+**Status:** Code cutover implemented (2026-12-14). Remaining: apply migration remote → optional migrate-kv with temporary KV binding → deploy without KV → smoke tests → **delete this file**.
 
 **Goal:** Remove Cloudflare KV entirely. All durable Worker data lives in D1 `wakanda-db`. Prefer D1; do what is best operationally.
 

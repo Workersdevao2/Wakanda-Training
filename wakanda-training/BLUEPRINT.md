@@ -21,8 +21,8 @@ Operational data for **Clientes** and **Treinos** lives in Cloudflare **D1** (`w
 | Layer | Tech |
 |-------|------|
 | Clients / trainings / sheets | D1 `wakanda-db` |
-| Inbox / submissions | KV `SUBMISSIONS` (unchanged this phase) |
-| Catalog / media | Cloudinary |
+| Inbox / submissions / SOS / catalog cache | D1 `wakanda-db` (KV removed) |
+| Catalog publish + media | Cloudinary (public artifact); Worker serves `/catalog` from D1 |
 
 ### Setup
 
@@ -104,7 +104,7 @@ const PUBLISH_URL = 'https://wakanda-publish.workersdevao.workers.dev/publish';
 
 Layout: left sidebar (desktop), bottom icons (mobile).
 
-SOS donations: public form on `/sos` (`type: doacao`) → `POST /submit` → Inbox. Optional receipt is uploaded from the browser to Cloudinary (`wakanda-training/comprovativos`); only the URL is stored in KV.
+SOS donations: public form on `/sos` (`type: doacao`) → `POST /submit` → D1 Inbox. Progress list lives in D1 (`sos_meta` + `sos_donations`). Optional receipt is uploaded from the browser to Cloudinary (`wakanda-training/comprovativos`); only the URL is stored on the submission.
 
 ## Public data load order
 

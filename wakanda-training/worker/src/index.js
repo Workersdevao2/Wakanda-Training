@@ -1,24 +1,22 @@
 /**
  * Wakanda Training — Publish + Forms + Clients (D1) Worker
  *
- * POST /publish              — admin password + catalog → Cloudinary + KV
- * GET  /catalog              — public latest catalog (KV, no CDN cache)
- * POST /submit               — public form submission → KV
- * GET  /submissions          — admin password → list submissions
+ * POST /publish              — admin password + catalog → Cloudinary + D1 catalog_cache
+ * GET  /catalog              — public latest catalog (D1 cache, Cloudinary fallback)
+ * POST /submit               — public form submission → D1 submissions
+ * GET  /submissions          — admin password → list submissions (soft-delete aware)
  * POST /submissions/status   — admin password + id + handled → update
- * POST /submissions/delete   — admin password + id → delete
+ * POST /submissions/delete   — admin password + id → soft-delete
  * POST /admin/data           — admin: clients + trainings on D1 (password)
- * GET  /members              — legacy KV members (prefer D1 via /admin/data)
- * POST /members              — legacy KV create/update
- * POST /members/delete       — legacy KV delete
+ * GET  /members              — list clients from D1 (compat; prefer /admin/data)
  * POST /media/delete         — admin password + publicId → Cloudinary destroy
- * GET  /sos-donations        — public SOS donation list + progress (KV)
- * POST /sos-donations        — admin password + full payload → KV
+ * GET  /sos-donations        — public SOS donation list + progress (D1)
+ * POST /sos-donations        — admin password + full payload → D1
+ * POST /admin/migrate-kv     — one-shot KV→D1 (optional; requires temporary KV binding)
  * GET  /health
  *
  * Secrets: ADMIN_PASSWORD, CLOUDINARY_*
- * KV binding: SUBMISSIONS
- * D1 binding: DB (wakanda-db) — clients, trainings, training_sheets, audit_log
+ * D1 binding: DB (wakanda-db) — clients, trainings, submissions, sos_*, catalog_cache
  */
 
 const CORS_HEADERS = {
@@ -29,7 +27,6 @@ const CORS_HEADERS = {
 };
 
 const MAX_SUBMISSIONS_LIST = 200;
-const MAX_MEMBERS_LIST = 500;
 
 export default {
   async fetch(request, env) {
@@ -45,7 +42,6 @@ export default {
         return json({
           ok: true,
           service: 'wakanda-publish',
-          kv: !!env.SUBMISSIONS,
           d1: !!env.DB,
           ts: new Date().toISOString()
         });
@@ -55,7 +51,7 @@ export default {
         return handlePublish(request, env);
       }
 
-      // Public catalog — bypasses Cloudinary CDN 30-day cache on unversioned raw URL
+      // Public catalog — D1 cache (avoids Cloudinary CDN 30-day stale on unversioned raw)
       if (request.method === 'GET' && path === '/catalog') {
         return handleGetCatalog(env);
       }
@@ -81,19 +77,14 @@ export default {
       }
 
       if (request.method === 'GET' && path === '/members') {
-        // Prefer D1 when bound; fall back to KV for pre-migration installs
-        if (env.DB) {
-          return handleListMembersFromD1(request, env, url);
-        }
-        return handleListMembers(request, env, url);
+        return handleListMembersFromD1(request, env, url);
       }
 
-      if (request.method === 'POST' && path === '/members') {
-        return handleSaveMember(request, env);
-      }
-
-      if (request.method === 'POST' && path === '/members/delete') {
-        return handleDeleteMember(request, env);
+      // Legacy KV member write paths removed — use POST /admin/data
+      if (request.method === 'POST' && (path === '/members' || path === '/members/delete')) {
+        return json({
+          error: 'Legacy /members write removed. Use POST /admin/data (D1 clients).'
+        }, 410);
       }
 
       if (request.method === 'POST' && path === '/media/delete') {
@@ -106,6 +97,11 @@ export default {
 
       if (request.method === 'POST' && path === '/sos-donations') {
         return handleSaveSosDonations(request, env);
+      }
+
+      // One-shot cutover helper (optional KV binding). Remove after production migrate.
+      if (request.method === 'POST' && path === '/admin/migrate-kv') {
+        return handleMigrateKv(request, env);
       }
 
       return json({ error: 'Not found' }, 404);
@@ -130,10 +126,10 @@ function authFromRequest(request, env, bodyPassword) {
   return checkPassword(env, (bodyPassword || headerPwd || '').trim());
 }
 
-/* ---------- Form submit (public) ---------- */
+/* ---------- Form submit (public) → D1 ---------- */
 async function handleSubmit(request, env) {
-  if (!env.SUBMISSIONS) {
-    return json({ error: 'KV not configured' }, 503);
+  if (!env.DB) {
+    return json({ error: 'D1 not configured' }, 503);
   }
 
   const body = await request.json().catch(() => null);
@@ -153,28 +149,23 @@ async function handleSubmit(request, env) {
   }
 
   const id = 'sub_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 8);
-  const record = {
-    id,
-    type,
-    createdAt: new Date().toISOString(),
-    handled: false,
-    fields,
-    message,
-    page,
-    ua: (request.headers.get('user-agent') || '').slice(0, 200)
-  };
+  const createdAt = new Date().toISOString();
+  const ua = (request.headers.get('user-agent') || '').slice(0, 200);
 
-  await env.SUBMISSIONS.put(id, JSON.stringify(record), {
-    metadata: { type, handled: '0', createdAt: record.createdAt }
-  });
+  await env.DB.prepare(
+    `INSERT INTO submissions (id, type, created_at, handled, handled_at, fields_json, message, page, ua, deleted_at)
+     VALUES (?, ?, ?, 0, NULL, ?, ?, ?, ?, NULL)`
+  )
+    .bind(id, type, createdAt, JSON.stringify(fields), message || null, page || null, ua || null)
+    .run();
 
   return json({ ok: true, id });
 }
 
-/* ---------- List submissions (admin) ---------- */
+/* ---------- List submissions (admin) → D1 ---------- */
 async function handleListSubmissions(request, env, url) {
-  if (!env.SUBMISSIONS) {
-    return json({ error: 'KV not configured' }, 503);
+  if (!env.DB) {
+    return json({ error: 'D1 not configured' }, 503);
   }
 
   const password =
@@ -185,21 +176,33 @@ async function handleListSubmissions(request, env, url) {
   if (!auth.ok) return json({ error: auth.error }, auth.status);
 
   const filter = url.searchParams.get('filter') || 'all';
-  const listed = await env.SUBMISSIONS.list({ prefix: 'sub_', limit: MAX_SUBMISSIONS_LIST });
 
-  const items = [];
-  for (const key of listed.keys) {
-    const raw = await env.SUBMISSIONS.get(key.name);
-    if (!raw) continue;
+  let sql =
+    `SELECT id, type, created_at, handled, handled_at, fields_json, message, page, ua
+     FROM submissions WHERE deleted_at IS NULL`;
+  if (filter === 'open') sql += ' AND handled = 0';
+  else if (filter === 'handled') sql += ' AND handled = 1';
+  sql += ' ORDER BY created_at DESC LIMIT ?';
+
+  const { results } = await env.DB.prepare(sql).bind(MAX_SUBMISSIONS_LIST).all();
+
+  const items = (results || []).map((row) => {
+    let fields = {};
     try {
-      const row = JSON.parse(raw);
-      if (filter === 'open' && row.handled) continue;
-      if (filter === 'handled' && !row.handled) continue;
-      items.push(row);
+      fields = JSON.parse(row.fields_json || '{}');
     } catch (_) {}
-  }
-
-  items.sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
+    return {
+      id: row.id,
+      type: row.type,
+      createdAt: row.created_at,
+      handled: !!row.handled,
+      handledAt: row.handled_at || null,
+      fields,
+      message: row.message || '',
+      page: row.page || '',
+      ua: row.ua || ''
+    };
+  });
 
   return json({
     ok: true,
@@ -209,10 +212,10 @@ async function handleListSubmissions(request, env, url) {
   });
 }
 
-/* ---------- Mark handled / unread (admin) ---------- */
+/* ---------- Mark handled / unread (admin) → D1 ---------- */
 async function handleStatus(request, env) {
-  if (!env.SUBMISSIONS) {
-    return json({ error: 'KV not configured' }, 503);
+  if (!env.DB) {
+    return json({ error: 'D1 not configured' }, 503);
   }
 
   const body = await request.json().catch(() => null);
@@ -224,28 +227,29 @@ async function handleStatus(request, env) {
   const id = String(body.id || '');
   if (!id.startsWith('sub_')) return json({ error: 'Invalid id' }, 400);
 
-  const raw = await env.SUBMISSIONS.get(id);
-  if (!raw) return json({ error: 'Not found' }, 404);
+  const existing = await env.DB.prepare(
+    'SELECT id FROM submissions WHERE id = ? AND deleted_at IS NULL'
+  )
+    .bind(id)
+    .first();
+  if (!existing) return json({ error: 'Not found' }, 404);
 
-  const row = JSON.parse(raw);
-  row.handled = !!body.handled;
-  row.handledAt = row.handled ? new Date().toISOString() : null;
+  const handled = body.handled ? 1 : 0;
+  const handledAt = handled ? new Date().toISOString() : null;
 
-  await env.SUBMISSIONS.put(id, JSON.stringify(row), {
-    metadata: {
-      type: row.type || '',
-      handled: row.handled ? '1' : '0',
-      createdAt: row.createdAt || ''
-    }
-  });
+  await env.DB.prepare(
+    'UPDATE submissions SET handled = ?, handled_at = ? WHERE id = ?'
+  )
+    .bind(handled, handledAt, id)
+    .run();
 
-  return json({ ok: true, id, handled: row.handled });
+  return json({ ok: true, id, handled: !!handled });
 }
 
-/* ---------- Delete submission (admin) ---------- */
+/* ---------- Soft-delete submission (admin) → D1 ---------- */
 async function handleDeleteSubmission(request, env) {
-  if (!env.SUBMISSIONS) {
-    return json({ error: 'KV not configured' }, 503);
+  if (!env.DB) {
+    return json({ error: 'D1 not configured' }, 503);
   }
 
   const body = await request.json().catch(() => null);
@@ -256,147 +260,18 @@ async function handleDeleteSubmission(request, env) {
 
   const id = String(body.id || '');
   if (!id.startsWith('sub_')) return json({ error: 'Invalid id' }, 400);
-
-  await env.SUBMISSIONS.delete(id);
-  return json({ ok: true, id, deleted: true });
-}
-
-/* ---------- Members CRUD ---------- */
-function normalizeMember(input, existingId) {
-  const id =
-    existingId ||
-    (input.id && String(input.id).startsWith('mem_')
-      ? String(input.id)
-      : 'mem_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 8));
 
   const now = new Date().toISOString();
-  return {
-    id,
-    nome: String(input.nome || '').trim().slice(0, 120),
-    telefone: String(input.telefone || '').trim().slice(0, 40),
-    email: String(input.email || '').trim().slice(0, 120),
-    enrolledAt: String(input.enrolledAt || now).slice(0, 40),
-    tipo: String(input.tipo || 'Modalidade').slice(0, 64),
-    modalidade: String(input.modalidade || '').slice(0, 120),
-    pack: String(input.pack || '').slice(0, 200),
-    startDate: String(input.startDate || '').slice(0, 20),
-    endDate: String(input.endDate || '').slice(0, 20),
-    classesTotal: input.classesTotal === '' || input.classesTotal == null ? null : Number(input.classesTotal),
-    classesUsed: input.classesUsed === '' || input.classesUsed == null ? 0 : Number(input.classesUsed),
-    status: String(input.status || 'activo').slice(0, 32),
-    taxaPaga: !!input.taxaPaga,
-    notes: String(input.notes || '').slice(0, 2000),
-    sourceSubmissionId: input.sourceSubmissionId ? String(input.sourceSubmissionId).slice(0, 64) : null,
-    createdAt: input.createdAt || now,
-    updatedAt: now
-  };
-}
+  const result = await env.DB.prepare(
+    'UPDATE submissions SET deleted_at = ? WHERE id = ? AND deleted_at IS NULL'
+  )
+    .bind(now, id)
+    .run();
 
-function memberStatusFromDates(m) {
-  if (m.status === 'pausado' || m.status === 'cancelado') return m.status;
-  if (m.endDate) {
-    const end = new Date(m.endDate + 'T23:59:59');
-    const now = new Date();
-    if (end < now) return 'expirado';
-    const days = (end - now) / (1000 * 60 * 60 * 24);
-    if (days <= 7) return 'a_expirar';
-  }
-  if (m.classesTotal != null && m.classesUsed >= m.classesTotal) return 'esgotado';
-  return m.status === 'activo' || !m.status ? 'activo' : m.status;
-}
-
-async function handleListMembers(request, env, url) {
-  if (!env.SUBMISSIONS) {
-    return json({ error: 'KV not configured' }, 503);
+  if (!result.meta || result.meta.changes === 0) {
+    return json({ error: 'Not found' }, 404);
   }
 
-  const password =
-    url.searchParams.get('password') ||
-    (request.headers.get('Authorization') || '').replace(/^Bearer\s+/i, '');
-
-  const auth = checkPassword(env, password);
-  if (!auth.ok) return json({ error: auth.error }, auth.status);
-
-  const listed = await env.SUBMISSIONS.list({ prefix: 'mem_', limit: MAX_MEMBERS_LIST });
-  const items = [];
-  for (const key of listed.keys) {
-    const raw = await env.SUBMISSIONS.get(key.name);
-    if (!raw) continue;
-    try {
-      const row = JSON.parse(raw);
-      row.computedStatus = memberStatusFromDates(row);
-      items.push(row);
-    } catch (_) {}
-  }
-
-  items.sort((a, b) => (b.updatedAt || b.createdAt || '').localeCompare(a.updatedAt || a.createdAt || ''));
-
-  return json({
-    ok: true,
-    count: items.length,
-    active: items.filter((m) => m.computedStatus === 'activo' || m.computedStatus === 'a_expirar').length,
-    members: items
-  });
-}
-
-async function handleSaveMember(request, env) {
-  if (!env.SUBMISSIONS) {
-    return json({ error: 'KV not configured' }, 503);
-  }
-
-  const body = await request.json().catch(() => null);
-  if (!body) return json({ error: 'Invalid body' }, 400);
-
-  const auth = checkPassword(env, (body.password || '').trim());
-  if (!auth.ok) return json({ error: auth.error }, auth.status);
-
-  const input = body.member && typeof body.member === 'object' ? body.member : body;
-  if (!String(input.nome || '').trim()) {
-    return json({ error: 'Nome é obrigatório' }, 400);
-  }
-
-  let existing = null;
-  if (input.id && String(input.id).startsWith('mem_')) {
-    const raw = await env.SUBMISSIONS.get(String(input.id));
-    if (raw) {
-      try {
-        existing = JSON.parse(raw);
-      } catch (_) {}
-    }
-  }
-
-  const member = normalizeMember(
-    { ...(existing || {}), ...input, createdAt: (existing && existing.createdAt) || input.createdAt },
-    existing ? existing.id : input.id
-  );
-  member.computedStatus = memberStatusFromDates(member);
-
-  await env.SUBMISSIONS.put(member.id, JSON.stringify(member), {
-    metadata: {
-      nome: member.nome,
-      status: member.status,
-      updatedAt: member.updatedAt
-    }
-  });
-
-  return json({ ok: true, member });
-}
-
-async function handleDeleteMember(request, env) {
-  if (!env.SUBMISSIONS) {
-    return json({ error: 'KV not configured' }, 503);
-  }
-
-  const body = await request.json().catch(() => null);
-  if (!body) return json({ error: 'Invalid body' }, 400);
-
-  const auth = checkPassword(env, (body.password || '').trim());
-  if (!auth.ok) return json({ error: auth.error }, auth.status);
-
-  const id = String(body.id || '');
-  if (!id.startsWith('mem_')) return json({ error: 'Invalid id' }, 400);
-
-  await env.SUBMISSIONS.delete(id);
   return json({ ok: true, id, deleted: true });
 }
 
@@ -471,15 +346,15 @@ async function handleMediaDelete(request, env) {
   }
 }
 
-/* ---------- Public catalog (KV — avoids Cloudinary raw CDN cache) ---------- */
-const CATALOG_KV_KEY = 'catalog_latest';
-
+/* ---------- Public catalog (D1 cache — avoids Cloudinary raw CDN cache) ---------- */
 async function handleGetCatalog(env) {
   try {
-    if (env.SUBMISSIONS) {
-      const cached = await env.SUBMISSIONS.get(CATALOG_KV_KEY);
-      if (cached) {
-        return new Response(cached, {
+    if (env.DB) {
+      const row = await env.DB.prepare(
+        'SELECT payload FROM catalog_cache WHERE id = 1'
+      ).first();
+      if (row && row.payload) {
+        return new Response(row.payload, {
           status: 200,
           headers: {
             'Content-Type': 'application/json; charset=utf-8',
@@ -490,7 +365,7 @@ async function handleGetCatalog(env) {
       }
     }
 
-    // Fallback: Cloudinary versioned raw (unversioned path is often stuck 30 days on CDN)
+    // Fallback: Cloudinary (unversioned path is often stuck ~30d on CDN)
     const cloudName = env.CLOUDINARY_CLOUD_NAME || 'qcyzyqdm';
     const folder = env.CLOUDINARY_FOLDER || 'wakanda-training';
     const fallbacks = [
@@ -503,8 +378,15 @@ async function handleGetCatalog(env) {
         if (!res.ok) continue;
         const text = await res.text();
         JSON.parse(text); // validate
-        if (env.SUBMISSIONS) {
-          try { await env.SUBMISSIONS.put(CATALOG_KV_KEY, text); } catch (_) {}
+        if (env.DB) {
+          try {
+            await env.DB.prepare(
+              `INSERT INTO catalog_cache (id, payload, updated_at) VALUES (1, ?, ?)
+               ON CONFLICT(id) DO UPDATE SET payload = excluded.payload, updated_at = excluded.updated_at`
+            )
+              .bind(text, new Date().toISOString())
+              .run();
+          } catch (_) {}
         }
         return new Response(text, {
           status: 200,
@@ -582,12 +464,17 @@ async function handlePublish(request, env) {
       return json({ error: 'Cloudinary upload failed: ' + detail, detail }, 502);
     }
 
-    // Always store latest in KV so public GET /catalog is fresh (Cloudinary unversioned raw is CDN-cached ~30d)
-    if (env.SUBMISSIONS) {
+    // Always store latest in D1 so public GET /catalog is fresh (Cloudinary unversioned raw is CDN-cached ~30d)
+    if (env.DB) {
       try {
-        await env.SUBMISSIONS.put(CATALOG_KV_KEY, payload);
+        await env.DB.prepare(
+          `INSERT INTO catalog_cache (id, payload, updated_at) VALUES (1, ?, ?)
+           ON CONFLICT(id) DO UPDATE SET payload = excluded.payload, updated_at = excluded.updated_at`
+        )
+          .bind(payload, catalog.updatedAt)
+          .run();
       } catch (e) {
-        console.error('KV catalog put failed', e);
+        console.error('D1 catalog_cache put failed', e);
       }
     }
 
@@ -640,8 +527,7 @@ function json(obj, status = 200) {
   });
 }
 
-/* ---------- SOS public donations (KV) ---------- */
-const SOS_DONATIONS_KV_KEY = 'sos_donations_latest';
+/* ---------- SOS public donations (D1) ---------- */
 const SOS_DEFAULT_GOAL = 500000000;
 
 const SOS_SEED = {
@@ -733,28 +619,78 @@ function levelFromAmount(amount) {
   return 'solidario';
 }
 
+async function sosReadFromD1(env) {
+  const meta = await env.DB.prepare('SELECT goal, manual_raised, updated_at FROM sos_meta WHERE id = 1').first();
+  if (!meta) return null;
+  const { results } = await env.DB.prepare(
+    `SELECT id, name, amount, where_text, date_text, level, anonymous, sort_order
+     FROM sos_donations ORDER BY sort_order ASC, amount DESC`
+  ).all();
+  const donations = (results || []).map((r) => ({
+    id: r.id,
+    name: r.name,
+    amount: Number(r.amount),
+    where: r.where_text || 'Angola',
+    date: r.date_text || '',
+    level: r.level || '',
+    anonymous: !!r.anonymous
+  }));
+  return {
+    updatedAt: meta.updated_at || new Date().toISOString(),
+    goal: Number(meta.goal) || SOS_DEFAULT_GOAL,
+    manualRaised:
+      meta.manual_raised != null && Number(meta.manual_raised) > 0
+        ? Math.round(Number(meta.manual_raised))
+        : null,
+    donations
+  };
+}
+
+async function sosWriteToD1(env, normalized) {
+  const stmts = [];
+  stmts.push(
+    env.DB.prepare(
+      `INSERT INTO sos_meta (id, goal, manual_raised, updated_at) VALUES (1, ?, ?, ?)
+       ON CONFLICT(id) DO UPDATE SET goal = excluded.goal, manual_raised = excluded.manual_raised, updated_at = excluded.updated_at`
+    ).bind(normalized.goal, normalized.manualRaised, normalized.updatedAt)
+  );
+  stmts.push(env.DB.prepare('DELETE FROM sos_donations'));
+  normalized.donations.forEach((d, i) => {
+    stmts.push(
+      env.DB.prepare(
+        `INSERT INTO sos_donations (id, name, amount, where_text, date_text, level, anonymous, sort_order, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      ).bind(
+        d.id,
+        d.name,
+        d.amount,
+        d.where || 'Angola',
+        d.date || '',
+        d.level || '',
+        d.anonymous ? 1 : 0,
+        i,
+        normalized.updatedAt
+      )
+    );
+  });
+  await env.DB.batch(stmts);
+}
+
 async function handleGetSosDonations(env) {
   try {
-    if (!env.SUBMISSIONS) {
-      return json({ error: 'KV not configured' }, 503);
+    if (!env.DB) {
+      return json({ error: 'D1 not configured' }, 503);
     }
-    const raw = await env.SUBMISSIONS.get(SOS_DONATIONS_KV_KEY);
-    if (raw) {
-      return new Response(raw, {
-        status: 200,
-        headers: {
-          'Content-Type': 'application/json; charset=utf-8',
-          'Cache-Control': 'public, max-age=15, stale-while-revalidate=60',
-          ...CORS_HEADERS
-        }
-      });
+    let payload = await sosReadFromD1(env);
+    if (!payload) {
+      // First read: seed with confirmed donations so public page is never empty after deploy
+      const seeded = normalizeSosDonationsPayload(SOS_SEED);
+      seeded.updatedAt = SOS_SEED.updatedAt;
+      await sosWriteToD1(env, seeded);
+      payload = seeded;
     }
-    // First read: seed with confirmed donations so public page is never empty after deploy
-    const seeded = JSON.stringify(SOS_SEED);
-    try {
-      await env.SUBMISSIONS.put(SOS_DONATIONS_KV_KEY, seeded);
-    } catch (_) {}
-    return new Response(seeded, {
+    const body = JSON.stringify(payload);
+    return new Response(body, {
       status: 200,
       headers: {
         'Content-Type': 'application/json; charset=utf-8',
@@ -769,8 +705,8 @@ async function handleGetSosDonations(env) {
 
 async function handleSaveSosDonations(request, env) {
   try {
-    if (!env.SUBMISSIONS) {
-      return json({ error: 'KV not configured' }, 503);
+    if (!env.DB) {
+      return json({ error: 'D1 not configured' }, 503);
     }
     const body = await request.json();
     const password = (body.password || '').trim();
@@ -778,8 +714,7 @@ async function handleSaveSosDonations(request, env) {
     if (!auth.ok) return json({ error: auth.error }, auth.status);
 
     const normalized = normalizeSosDonationsPayload(body);
-    const payload = JSON.stringify(normalized);
-    await env.SUBMISSIONS.put(SOS_DONATIONS_KV_KEY, payload);
+    await sosWriteToD1(env, normalized);
     const listTotal = normalized.donations.reduce((s, d) => s + d.amount, 0);
     const effective =
       normalized.manualRaised != null && normalized.manualRaised > 0
@@ -798,6 +733,104 @@ async function handleSaveSosDonations(request, env) {
   }
 }
 
+/**
+ * One-shot KV → D1 migrate (admin password).
+ * Requires temporary SUBMISSIONS KV binding on the Worker. Remove route after cutover.
+ */
+async function handleMigrateKv(request, env) {
+  if (!env.DB) return json({ error: 'D1 not configured' }, 503);
+  if (!env.SUBMISSIONS) {
+    return json({
+      error: 'KV binding SUBMISSIONS not present. Re-add [[kv_namespaces]] temporarily, deploy, run migrate, then remove KV.'
+    }, 503);
+  }
+
+  const body = await request.json().catch(() => ({}));
+  const auth = checkPassword(env, (body.password || '').trim());
+  if (!auth.ok) return json({ error: auth.error }, auth.status);
+
+  const stats = { submissions: 0, sos: false, catalog: false, membersSkipped: 0, errors: [] };
+
+  // 1) sub_* → submissions
+  try {
+    const listed = await env.SUBMISSIONS.list({ prefix: 'sub_', limit: 1000 });
+    for (const key of listed.keys || []) {
+      try {
+        const raw = await env.SUBMISSIONS.get(key.name);
+        if (!raw) continue;
+        const row = JSON.parse(raw);
+        const id = String(row.id || key.name);
+        const type = String(row.type || 'form').slice(0, 64);
+        const createdAt = row.createdAt || row.created_at || new Date().toISOString();
+        const handled = row.handled ? 1 : 0;
+        const handledAt = row.handledAt || row.handled_at || null;
+        const fieldsJson = JSON.stringify(row.fields && typeof row.fields === 'object' ? row.fields : {});
+        const message = row.message != null ? String(row.message).slice(0, 8000) : null;
+        const page = row.page != null ? String(row.page).slice(0, 300) : null;
+        const ua = row.ua != null ? String(row.ua).slice(0, 200) : null;
+        await env.DB.prepare(
+          `INSERT INTO submissions (id, type, created_at, handled, handled_at, fields_json, message, page, ua, deleted_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NULL)
+           ON CONFLICT(id) DO UPDATE SET
+             type = excluded.type,
+             created_at = excluded.created_at,
+             handled = excluded.handled,
+             handled_at = excluded.handled_at,
+             fields_json = excluded.fields_json,
+             message = excluded.message,
+             page = excluded.page,
+             ua = excluded.ua`
+        )
+          .bind(id, type, createdAt, handled, handledAt, fieldsJson, message, page, ua)
+          .run();
+        stats.submissions += 1;
+      } catch (e) {
+        stats.errors.push('sub ' + key.name + ': ' + (e && e.message));
+      }
+    }
+  } catch (e) {
+    stats.errors.push('list sub_*: ' + (e && e.message));
+  }
+
+  // 2) sos_donations_latest → sos_meta + sos_donations
+  try {
+    const sosRaw = await env.SUBMISSIONS.get('sos_donations_latest');
+    if (sosRaw) {
+      const parsed = JSON.parse(sosRaw);
+      const normalized = normalizeSosDonationsPayload(parsed);
+      if (parsed.updatedAt) normalized.updatedAt = parsed.updatedAt;
+      await sosWriteToD1(env, normalized);
+      stats.sos = true;
+    }
+  } catch (e) {
+    stats.errors.push('sos: ' + (e && e.message));
+  }
+
+  // 3) catalog_latest → catalog_cache
+  try {
+    const catRaw = await env.SUBMISSIONS.get('catalog_latest');
+    if (catRaw) {
+      JSON.parse(catRaw); // validate
+      await env.DB.prepare(
+        `INSERT INTO catalog_cache (id, payload, updated_at) VALUES (1, ?, ?)
+         ON CONFLICT(id) DO UPDATE SET payload = excluded.payload, updated_at = excluded.updated_at`
+      )
+        .bind(catRaw, new Date().toISOString())
+        .run();
+      stats.catalog = true;
+    }
+  } catch (e) {
+    stats.errors.push('catalog: ' + (e && e.message));
+  }
+
+  // 4) mem_* — do not auto-insert into clients (shape differs; use admin convert). Count only.
+  try {
+    const memListed = await env.SUBMISSIONS.list({ prefix: 'mem_', limit: 500 });
+    stats.membersSkipped = (memListed.keys || []).length;
+  } catch (_) {}
+
+  return json({ ok: true, migrated: stats });
+}
 
 /* ========================================================================
  * D1 clients + trainings (Búzios-parity operational layer)
