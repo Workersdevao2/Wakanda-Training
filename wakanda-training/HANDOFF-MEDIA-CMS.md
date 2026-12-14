@@ -3,7 +3,7 @@
 **Status:** Phase 1–4 **code complete** (2026-11-21) · Eventos page removed (Instagram/social only) · Video deferred  
 **Date:** 2026-11-21  
 **Project:** Wakanda Training static site + admin (`wakanda-training/`)  
-**Stack:** Pure HTML/CSS/JS · Cloudflare Pages · Worker `wakanda-publish` · Cloudinary `ogtzpc3v`
+**Stack:** Pure HTML/CSS/JS · Cloudflare Pages · Worker `wakanda-publish` · Cloudinary `qcyzyqdm`
 
 Phase 1–4 in-repo. Public Eventos page deleted (announcements via Instagram / social only). Next: ops verification.
 
@@ -42,8 +42,8 @@ Phase 1–4 in-repo. Public Eventos page deleted (announcements via Instagram / 
 - Homepage modalities: catalog-driven when `sections.home_modalities` non-empty; static HTML fallback otherwise. Coaches + resultados catalog-driven when non-empty; static HTML fallback otherwise. Eventos page removed.
 
 ### Cloudinary
-- Cloud name: `ogtzpc3v`
-- Unsigned preset: `wakanda_unsigned`
+- Cloud name: `qcyzyqdm`
+- Unsigned preset: `forever_unsigned`
 - Folder: `wakanda-training/media` (uploads), catalog raw at `wakanda-training/catalog`
 - **Destroy requires signed API** (API key + secret) → must run on **Worker only**, never in client JS.
 

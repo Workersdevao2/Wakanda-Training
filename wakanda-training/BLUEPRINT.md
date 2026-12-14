@@ -9,7 +9,7 @@ Adapted from the reusable small e-commerce / brochure architecture.
 | Public site | Pure HTML / CSS / JS · Cloudflare Pages |
 | Admin | `/admin.html` · password gate · localStorage drafts |
 | Publish API | Cloudflare Worker `wakanda-publish` |
-| Media + catalog | Cloudinary (`ogtzpc3v`) |
+| Media + catalog | Cloudinary (`qcyzyqdm`) |
 | Orders | WhatsApp `+244 940 668 530` |
 
 
@@ -48,16 +48,17 @@ Admin actions go through `POST /admin/data` with `{ password, action, data }`.
 1. **Unsigned upload preset** (required for browser media uploads)
    - Dashboard → Settings → Upload → Upload presets → Add
    - Signing mode: **Unsigned**
-   - Name: `wakanda_unsigned`
+   - Name: `forever_unsigned`
    - Folder: `wakanda-training/media` (optional)
    - Overwrite: **off**
    - Unique filename: **on**
+   - Allow image + raw (PDF) if SOS receipts use the same preset
 
 2. **Catalog** is written only by the Worker (signed raw upload) to:
    ```
    wakanda-training/catalog  →  catalog.json
    Public URL:
-   https://res.cloudinary.com/ogtzpc3v/raw/upload/wakanda-training/catalog.json
+   https://res.cloudinary.com/qcyzyqdm/raw/upload/wakanda-training/catalog.json
    ```
 
 ## Worker deploy
@@ -70,13 +71,13 @@ npx wrangler secret put ADMIN_PASSWORD
 # strong password for staff
 
 npx wrangler secret put CLOUDINARY_CLOUD_NAME
-# ogtzpc3v
+# qcyzyqdm
 
 npx wrangler secret put CLOUDINARY_API_KEY
-# 321851197572399
+# 668671355643653
 
 npx wrangler secret put CLOUDINARY_API_SECRET
-# jNWpl43sstSr_yb1DjmflXt7h78
+# Z39jke14mH09vreZEKMZgfLej-c
 ```
 
 Live publish URL (already set in `js/admin.js`):

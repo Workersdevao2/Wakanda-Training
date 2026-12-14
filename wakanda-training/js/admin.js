@@ -11,8 +11,8 @@
   const PUBLISH_URL = API_BASE + '/publish';
   const CATALOG_API = API_BASE + '/catalog'; // KV-backed (not Cloudinary CDN)
   const SOS_DONATIONS_URL = API_BASE + '/sos-donations';
-  const CLOUD_NAME = 'ogtzpc3v';
-  const UPLOAD_PRESET = 'wakanda_unsigned'; // create in Cloudinary dashboard (unsigned)
+  const CLOUD_NAME = 'qcyzyqdm';
+  const UPLOAD_PRESET = 'forever_unsigned'; // create in Cloudinary dashboard (unsigned)
   const CLOUD_FOLDER = 'wakanda-training';
   const CATALOG_URL = `https://res.cloudinary.com/${CLOUD_NAME}/raw/upload/${CLOUD_FOLDER}/catalog.json`;
   const CATALOG_V1 = `https://res.cloudinary.com/${CLOUD_NAME}/raw/upload/v1/${CLOUD_FOLDER}/catalog.json`;

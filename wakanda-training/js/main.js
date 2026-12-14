@@ -720,8 +720,8 @@ function submitFormToAdmin(payload) {
 }
 
 /* Optional donation receipt → Cloudinary (unsigned preset, images + PDF) */
-const WT_CLOUD_NAME = 'ogtzpc3v';
-const WT_UPLOAD_PRESET = 'wakanda_unsigned';
+const WT_CLOUD_NAME = 'qcyzyqdm';
+const WT_UPLOAD_PRESET = 'forever_unsigned';
 const WT_RECEIPT_FOLDER = 'wakanda-training/comprovativos';
 const WT_RECEIPT_MAX_BYTES = 8 * 1024 * 1024;
 
@@ -1316,7 +1316,7 @@ function initWaForms() {
 /* =====================================================
    LIVE CATALOG (Cloudinary) + DYNAMIC SHOP
    ===================================================== */
-const WT_CLOUD = 'ogtzpc3v';
+const WT_CLOUD = 'qcyzyqdm';
 const WT_FOLDER = 'wakanda-training';
 const WT_WORKER = 'https://wakanda-publish.workersdevao.workers.dev';
 // Worker /catalog is source of truth (KV). Cloudinary unversioned raw is CDN-cached ~30 days.

@@ -491,7 +491,7 @@ async function handleGetCatalog(env) {
     }
 
     // Fallback: Cloudinary versioned raw (unversioned path is often stuck 30 days on CDN)
-    const cloudName = env.CLOUDINARY_CLOUD_NAME || 'ogtzpc3v';
+    const cloudName = env.CLOUDINARY_CLOUD_NAME || 'qcyzyqdm';
     const folder = env.CLOUDINARY_FOLDER || 'wakanda-training';
     const fallbacks = [
       `https://res.cloudinary.com/${cloudName}/raw/upload/v1/${folder}/catalog.json`,
