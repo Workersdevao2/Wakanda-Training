@@ -12,6 +12,7 @@
 
 | # | Topic | Decision |
 |---|--------|----------|
+| 1 | Existing KV data | **Migrate** production `sub_*`, SOS payload, and any leftover `mem_*` into D1 once, then drop KV. Not a clean empty cutover. |
 | 2 | Catalog | Owner said “just want D1”. **Best practice chosen:** keep publishing `catalog.json` to **Cloudinary** (CDN / public artifact), store the **latest JSON in D1** as the fresh cache that `GET /catalog` serves. Do **not** keep a KV cache. |
 | 3 | SOS model | **B — normalized:** `sos_donations` table + meta (goal, manual_raised) in settings or a small meta table. |
 | 4 | Submissions filters | Keep: open / handled / all; client still filters Doações by `type`. |
