@@ -742,9 +742,11 @@ async function uploadReceiptToCloudinary(file) {
   fd.append('file', file);
   fd.append('upload_preset', WT_UPLOAD_PRESET);
   fd.append('folder', WT_RECEIPT_FOLDER);
-  // auto accepts image + raw (PDF) when the unsigned preset allows it
+  // PDFs must be resource_type=raw (image/upload URLs return ACL deny on delivery).
+  // Images use image endpoint. Do not use auto for receipts — it often classifies PDF as image.
+  const resourcePath = isPdf ? 'raw' : 'image';
   const res = await fetch(
-    `https://api.cloudinary.com/v1_1/${WT_CLOUD_NAME}/auto/upload`,
+    `https://api.cloudinary.com/v1_1/${WT_CLOUD_NAME}/${resourcePath}/upload`,
     { method: 'POST', body: fd }
   );
   const data = await res.json().catch(() => ({}));
@@ -752,9 +754,17 @@ async function uploadReceiptToCloudinary(file) {
     const msg = (data && data.error && data.error.message) || 'upload_failed';
     throw new Error(msg);
   }
-  const url = data.secure_url || data.url;
+  let url = data.secure_url || data.url;
   if (!url) throw new Error('no_url');
-  return { url: String(url), publicId: data.public_id || '', resourceType: data.resource_type || '' };
+  // Harden: if a PDF ever comes back as image/upload, rewrite delivery path to raw.
+  if (isPdf && /\/image\/upload\//.test(url)) {
+    url = url.replace('/image/upload/', '/raw/upload/');
+  }
+  return {
+    url: String(url),
+    publicId: data.public_id || '',
+    resourceType: data.resource_type || resourcePath
+  };
 }
 
 /* =====================================================
