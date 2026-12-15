@@ -473,10 +473,11 @@
     $$('.admin-panel').forEach((p) => p.classList.remove('active'));
     const panel = $('#panel-' + name);
     if (panel) panel.classList.add('active');
-    // Catalog sticky bar is for loja drafts/publish — hide on SOS (has its own publish)
+    // Catalog sticky bar is for loja drafts/publish only — hide on ops panels
     // Use class: CSS display:flex overrides the HTML [hidden] attribute
     const sticky = document.querySelector('.admin-sticky-bar');
-    if (sticky) sticky.classList.toggle('is-sos-hidden', name === 'sos');
+    const hideSticky = name === 'sos' || name === 'academy' || name === 'clients' || name === 'trainings' || name === 'inbox';
+    if (sticky) sticky.classList.toggle('is-sos-hidden', hideSticky);
     if (name === 'clients') loadMembers();
     if (name === 'trainings') loadTrainings();
     if (name === 'inbox') loadInbox();

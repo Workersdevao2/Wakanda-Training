@@ -48,14 +48,21 @@
     return data;
   }
 
-  async function apiPost(path) {
+  async function apiPost(path, body) {
     const token = getToken();
     const res = await fetch(API_BASE + path, {
       method: 'POST',
       headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
-      body: '{}'
+      body: JSON.stringify(body || {})
     });
-    return res.json().catch(() => ({}));
+    const data = await res.json().catch(() => ({}));
+    if (res.status === 401) {
+      clearSession();
+      window.location.replace('/conta');
+      throw new Error('Sessão expirada');
+    }
+    if (!res.ok) throw new Error(data.error || 'Erro');
+    return data;
   }
 
   function fmtDate(iso) {
@@ -150,6 +157,19 @@
       item.querySelector('.video-body').innerHTML = body;
       root.appendChild(item);
     });
+    wireSinglePlayback(root);
+  }
+
+  /** Only one video plays at a time */
+  function wireSinglePlayback(root) {
+    if (!root) return;
+    root.querySelectorAll('video').forEach((video) => {
+      video.addEventListener('play', () => {
+        root.querySelectorAll('video').forEach((other) => {
+          if (other !== video && !other.paused) other.pause();
+        });
+      });
+    });
   }
 
   function setupNav() {
@@ -162,6 +182,82 @@
         const panel = document.getElementById('panel-' + section);
         if (panel) panel.classList.add('active');
       });
+    });
+  }
+
+  function setupPasswordForm() {
+    document.querySelectorAll('#pwd-form .pw-toggle').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const id = btn.getAttribute('data-target');
+        const input = id ? document.getElementById(id) : null;
+        if (!input) return;
+        const show = input.type === 'password';
+        input.type = show ? 'text' : 'password';
+        btn.textContent = show ? 'Ocultar' : 'Mostrar';
+      });
+    });
+
+    const form = $('#pwd-form');
+    if (!form) return;
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const msg = $('#pwd-msg');
+      const current = ($('#pwd-current')?.value || '').trim();
+      const next = ($('#pwd-new')?.value || '').trim();
+      const next2 = ($('#pwd-new2')?.value || '').trim();
+      if (msg) {
+        msg.hidden = true;
+        msg.classList.remove('is-error', 'is-ok');
+      }
+      if (!current || !next) {
+        if (msg) {
+          msg.textContent = 'Preenche a palavra-passe actual e a nova.';
+          msg.classList.add('is-error');
+          msg.hidden = false;
+        }
+        return;
+      }
+      if (next.length < 6) {
+        if (msg) {
+          msg.textContent = 'A nova palavra-passe deve ter pelo menos 6 caracteres.';
+          msg.classList.add('is-error');
+          msg.hidden = false;
+        }
+        return;
+      }
+      if (next !== next2) {
+        if (msg) {
+          msg.textContent = 'A confirmação não coincide com a nova palavra-passe.';
+          msg.classList.add('is-error');
+          msg.hidden = false;
+        }
+        return;
+      }
+      const submit = $('#pwd-submit');
+      if (submit) submit.disabled = true;
+      try {
+        await apiPost('/member/change-password', {
+          currentPassword: current,
+          newPassword: next
+        });
+        form.reset();
+        document.querySelectorAll('#pwd-form .pw-toggle').forEach((btn) => {
+          btn.textContent = 'Mostrar';
+        });
+        if (msg) {
+          msg.textContent = 'Palavra-passe actualizada.';
+          msg.classList.add('is-ok');
+          msg.hidden = false;
+        }
+      } catch (err) {
+        if (msg) {
+          msg.textContent = err.message || 'Não foi possível alterar a palavra-passe.';
+          msg.classList.add('is-error');
+          msg.hidden = false;
+        }
+      } finally {
+        if (submit) submit.disabled = false;
+      }
     });
   }
 
@@ -185,6 +281,7 @@
     $('#membro-loading').hidden = true;
     $('#membro-shell').hidden = false;
     setupNav();
+    setupPasswordForm();
 
     try {
       const vid = await apiGet('/member/videos');

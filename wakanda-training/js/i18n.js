@@ -304,6 +304,11 @@
       pt: 'Para alterar a palavra-passe, contacte o ginásio. Em breve estará disponível aqui.',
       en: 'To change your password, contact the gym. It will be available here soon.'
     },
+    'membro.conta.pwd.title': { pt: 'Alterar palavra-passe', en: 'Change password' },
+    'membro.conta.pwd.current': { pt: 'Palavra-passe actual', en: 'Current password' },
+    'membro.conta.pwd.new': { pt: 'Nova palavra-passe', en: 'New password' },
+    'membro.conta.pwd.confirm': { pt: 'Confirmar nova palavra-passe', en: 'Confirm new password' },
+    'membro.conta.pwd.submit': { pt: 'Guardar palavra-passe', en: 'Save password' },
     'enroll.mod.label': { pt: 'Modalidade de interesse', en: 'Program of interest' },
     'enroll.mod.label.req': { pt: 'Modalidade *', en: 'Program *' },
     'enroll.mod.all': { pt: 'Todas — acesso do pack de grupo', en: 'All — group pack access' },

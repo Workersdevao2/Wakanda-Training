@@ -25,11 +25,14 @@
 | Paid members | Free for online period (per plan they had before the fire) |
 
 ### Explicitly deferred
-- Change-password UI (placeholder under Minha conta)
 - Payments / renewal flow
 - Training history inside the panel
 - Lives calendar / push
 - Signed Cloudinary delivery (v1 uses public Cloudinary video URLs; list is gated)
+
+### Change password
+- `POST /member/change-password` — Bearer + `{ currentPassword, newPassword }` (min 6)
+- UI: Minha conta — current / new / confirm with Mostrar toggles
 
 ### Academy upload (staff)
 - Admin → **Academy** → **+ Vídeo** → **Carregar vídeo** (unsigned preset `forever_unsigned` → `/video/upload`, folder `wakanda-training/academy`)

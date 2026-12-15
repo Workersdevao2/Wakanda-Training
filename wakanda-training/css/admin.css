@@ -652,7 +652,7 @@ body.admin-body {
   gap: 0.5rem;
 }
 .admin-sticky-bar .btn { flex: 1; }
-/* SOS panel has its own publish — hide catalog sticky bar */
+/* Hide catalog sticky bar on ops panels (SOS, Academy, Clientes, Treinos, Inbox) */
 .admin-sticky-bar.is-sos-hidden {
   display: none !important;
 }

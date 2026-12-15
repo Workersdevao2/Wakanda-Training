@@ -17,6 +17,7 @@
  * GET  /member/me            — Bearer token → safe member profile
  * GET  /member/videos        — Bearer token → published academy videos
  * POST /member/logout        — Bearer token → revoke session
+ * POST /member/change-password — Bearer + currentPassword + newPassword
  * GET  /health
  *
  * Secrets: ADMIN_PASSWORD, CLOUDINARY_*
@@ -119,6 +120,9 @@ export default {
       }
       if (request.method === 'POST' && path === '/member/logout') {
         return handleMemberLogout(request, env);
+      }
+      if (request.method === 'POST' && path === '/member/change-password') {
+        return handleMemberChangePassword(request, env);
       }
 
       return json({ error: 'Not found' }, 404);
@@ -1504,7 +1508,8 @@ async function d1SessionClient(env, token) {
   const row = await env.DB.prepare(
     `SELECT s.token, s.client_id, s.expires_at, c.id, c.member_number, c.name, c.phone, c.email,
             c.photo_url, c.plan_name, c.pack, c.plan_start, c.plan_end, c.membership_status,
-            c.account_status, c.last_login_at, c.deleted_at, c.classes_total, c.classes_used
+            c.account_status, c.last_login_at, c.deleted_at, c.classes_total, c.classes_used,
+            c.password_hash
      FROM member_sessions s
      JOIN clients c ON c.id = s.client_id
      WHERE s.token = ? LIMIT 1`
@@ -1629,6 +1634,41 @@ async function handleMemberLogout(request, env) {
       await env.DB.prepare('DELETE FROM member_sessions WHERE token = ?').bind(token).run();
     } catch (_) {}
   }
+  return json({ ok: true });
+}
+
+async function handleMemberChangePassword(request, env) {
+  if (!env.DB) return json({ error: 'D1 not configured' }, 503);
+  const token = bearerToken(request);
+  const row = await d1SessionClient(env, token);
+  if (!row) return json({ error: 'Sessão inválida ou expirada.' }, 401);
+
+  let body;
+  try {
+    body = await request.json();
+  } catch (_) {
+    return json({ error: 'JSON inválido' }, 400);
+  }
+  const currentPassword = String(body.currentPassword || body.current || '').trim();
+  const newPassword = String(body.newPassword || body.new || '').trim();
+  if (!currentPassword || !newPassword) {
+    return json({ error: 'Palavra-passe actual e nova são obrigatórias.' }, 400);
+  }
+  if (newPassword.length < 6) {
+    return json({ error: 'A nova palavra-passe deve ter pelo menos 6 caracteres.' }, 400);
+  }
+  if (!row.password_hash) {
+    return json({ error: 'Conta sem palavra-passe definida.' }, 400);
+  }
+  const ok = await verifyPassword(currentPassword, row.password_hash);
+  if (!ok) {
+    return json({ error: 'Palavra-passe actual incorrecta.' }, 400);
+  }
+  const password_hash = await hashPassword(newPassword);
+  const now = new Date().toISOString();
+  await env.DB.prepare(
+    `UPDATE clients SET password_hash = ?, updated_at = ? WHERE id = ?`
+  ).bind(password_hash, now, row.id).run();
   return json({ ok: true });
 }
 

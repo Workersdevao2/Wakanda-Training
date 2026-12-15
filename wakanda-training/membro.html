@@ -105,9 +105,35 @@
               <div id="acct-last">—</div>
             </div>
           </div>
-          <p style="margin-top:1.25rem;font-size:0.9rem;color:var(--text-muted);" data-i18n="membro.conta.pwdnote">
-            Para alterar a palavra-passe, contacte o ginásio. Em breve estará disponível aqui.
-          </p>
+        </div>
+
+        <div class="plan-card" style="margin-top:1.25rem;">
+          <div class="plan-title" data-i18n="membro.conta.pwd.title">Alterar palavra-passe</div>
+          <form id="pwd-form" class="membro-pwd-form" autocomplete="off">
+            <div class="field">
+              <label for="pwd-current" data-i18n="membro.conta.pwd.current">Palavra-passe actual</label>
+              <div class="pw-row">
+                <input type="password" id="pwd-current" name="current" required minlength="6" autocomplete="current-password" />
+                <button type="button" class="pw-toggle" data-target="pwd-current" data-i18n="conta.show">Mostrar</button>
+              </div>
+            </div>
+            <div class="field">
+              <label for="pwd-new" data-i18n="membro.conta.pwd.new">Nova palavra-passe</label>
+              <div class="pw-row">
+                <input type="password" id="pwd-new" name="new" required minlength="6" autocomplete="new-password" />
+                <button type="button" class="pw-toggle" data-target="pwd-new" data-i18n="conta.show">Mostrar</button>
+              </div>
+            </div>
+            <div class="field">
+              <label for="pwd-new2" data-i18n="membro.conta.pwd.confirm">Confirmar nova palavra-passe</label>
+              <div class="pw-row">
+                <input type="password" id="pwd-new2" name="new2" required minlength="6" autocomplete="new-password" />
+                <button type="button" class="pw-toggle" data-target="pwd-new2" data-i18n="conta.show">Mostrar</button>
+              </div>
+            </div>
+            <p class="membro-pwd-msg" id="pwd-msg" hidden></p>
+            <button type="submit" class="btn btn-solid" id="pwd-submit" data-i18n="membro.conta.pwd.submit">Guardar palavra-passe</button>
+          </form>
         </div>
       </section>
     </main>
