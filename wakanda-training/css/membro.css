@@ -178,12 +178,38 @@
   color: var(--gold);
 }
 
+/* ---- Loading overlay (never contributes document height) ---- */
+.membro-loading {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--bg);
+  color: var(--text-muted);
+  font-family: var(--font);
+  font-size: 1rem;
+}
+
+.membro-loading[hidden] {
+  display: none !important;
+}
+
+/* Lock page scroll while member panel is open */
+body.membro-open {
+  overflow: hidden;
+  height: 100%;
+}
+
 /* ---- Panel shell ---- */
 .membro-shell {
   display: flex;
   flex-direction: row;
   min-height: 100vh;
+  min-height: 100dvh;
   height: 100vh;
+  height: 100dvh;
   background: var(--bg);
   color: var(--text);
   overflow: hidden;

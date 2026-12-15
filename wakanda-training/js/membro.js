@@ -296,8 +296,15 @@
     }
 
     fillProfile(member);
-    $('#membro-loading').hidden = true;
-    $('#membro-shell').hidden = false;
+    const loading = $('#membro-loading');
+    if (loading) {
+      loading.hidden = true;
+      loading.style.display = 'none';
+      loading.remove();
+    }
+    const shell = $('#membro-shell');
+    if (shell) shell.hidden = false;
+    document.body.classList.add('membro-open');
     setupNav();
     setupPasswordForm();
 
