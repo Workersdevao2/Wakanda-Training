@@ -248,6 +248,61 @@
     'enroll.opt.gordus': { pt: 'Gordus Project 90 Plus', en: 'Gordus Project 90 Plus' },
     'enroll.opt.event': { pt: 'Evento', en: 'Event' },
     'enroll.opt.trial': { pt: 'Aula experimental', en: 'Trial class' },
+    'enroll.opt.online': { pt: 'Treino Online (Dez–Jan)', en: 'Online Training (Dec–Jan)' },
+
+    /* ---------- Conta / Membro portal ---------- */
+    'conta.site': { pt: 'Site', en: 'Site' },
+    'conta.login.title': { pt: 'Área do membro', en: 'Member area' },
+    'conta.login.lead': { pt: 'Entre com o email registado no clube.', en: 'Sign in with the email on your club record.' },
+    'conta.register.title': { pt: 'Criar conta', en: 'Create account' },
+    'conta.register.lead': { pt: 'Use o mesmo email que está no seu registo de sócio.', en: 'Use the same email that is on your member record.' },
+    'conta.tab.login': { pt: 'Entrar', en: 'Sign in' },
+    'conta.tab.register': { pt: 'Criar conta', en: 'Create account' },
+    'conta.email': { pt: 'Email', en: 'Email' },
+    'conta.email.member': { pt: 'Email do sócio', en: 'Member email' },
+    'conta.password': { pt: 'Palavra-passe', en: 'Password' },
+    'conta.password.confirm': { pt: 'Confirmar palavra-passe', en: 'Confirm password' },
+    'conta.show': { pt: 'Mostrar', en: 'Show' },
+    'conta.remember': { pt: 'Manter sessão iniciada', en: 'Stay signed in' },
+    'conta.login.submit': { pt: 'Entrar', en: 'Sign in' },
+    'conta.register.submit': { pt: 'Criar conta', en: 'Create account' },
+    'conta.note': {
+      pt: 'A conta só pode ser criada com o email já associado ao seu registo de sócio. Não se lembra do email? Contacte o ginásio pelo WhatsApp ou pela página de Contacto.',
+      en: 'An account can only be created with the email already linked to your member record. Forgotten the email? Contact the gym on WhatsApp or via the Contact page.'
+    },
+    'membro.area': { pt: 'Área do membro', en: 'Member area' },
+    'membro.nav.treino': { pt: 'Treino', en: 'Training' },
+    'membro.nav.plano': { pt: 'Plano', en: 'Plan' },
+    'membro.nav.conta': { pt: 'Minha conta', en: 'My account' },
+    'membro.site': { pt: 'Ver website', en: 'View website' },
+    'membro.logout': { pt: 'Sair', en: 'Sign out' },
+    'membro.treino.title': { pt: 'Treino', en: 'Training' },
+    'membro.treino.lead': {
+      pt: 'Programa diário online — Dezembro e Janeiro. Treina em casa, no ginásio ou na rua.',
+      en: 'Daily online programme — December and January. Train at home, in the gym or outdoors.'
+    },
+    'membro.treino.empty': {
+      pt: 'Ainda não há treinos publicados. Volta em breve — a equipa está a carregar o programa diário.',
+      en: 'No workouts published yet. Check back soon — the team is uploading the daily programme.'
+    },
+    'membro.plano.title': { pt: 'Plano', en: 'Plan' },
+    'membro.plano.pack': { pt: 'Pack / plano', en: 'Pack / plan' },
+    'membro.plano.cycle': { pt: 'Período', en: 'Period' },
+    'membro.plano.start': { pt: 'Início', en: 'Start' },
+    'membro.plano.end': { pt: 'Fim', en: 'End' },
+    'membro.plano.note': {
+      pt: 'Gratuito para atletas com mensalidade paga. O espaço físico está temporariamente offline — a Wakanda continua a treinar online.',
+      en: 'Free for athletes with paid membership. The physical space is temporarily offline — Wakanda keeps training online.'
+    },
+    'membro.conta.title': { pt: 'Minha conta', en: 'My account' },
+    'membro.conta.name': { pt: 'Nome', en: 'Name' },
+    'membro.conta.email': { pt: 'Email', en: 'Email' },
+    'membro.conta.member': { pt: 'Nº sócio', en: 'Member no.' },
+    'membro.conta.lastlogin': { pt: 'Último acesso', en: 'Last login' },
+    'membro.conta.pwdnote': {
+      pt: 'Para alterar a palavra-passe, contacte o ginásio. Em breve estará disponível aqui.',
+      en: 'To change your password, contact the gym. It will be available here soon.'
+    },
     'enroll.mod.label': { pt: 'Modalidade de interesse', en: 'Program of interest' },
     'enroll.mod.label.req': { pt: 'Modalidade *', en: 'Program *' },
     'enroll.mod.all': { pt: 'Todas — acesso do pack de grupo', en: 'All — group pack access' },

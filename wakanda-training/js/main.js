@@ -1159,11 +1159,12 @@ function initWaForms() {
       if (rowTaxa) rowTaxa.hidden = !isMod;
       if (!isMod && chkTaxa) chkTaxa.checked = false;
 
-      // Pagamento: hide for free trial class; clear value so it cannot leak
+      // Pagamento: hide for free trial class and Treino Online; clear value so it cannot leak
+      const isOnline = v === 'Treino Online';
       const rowPag = document.getElementById('row-pagamento');
       const selPag = document.getElementById('ins-pagamento');
-      if (rowPag) rowPag.hidden = isTrial;
-      if (isTrial && selPag) selPag.value = '';
+      if (rowPag) rowPag.hidden = isTrial || isOnline;
+      if ((isTrial || isOnline) && selPag) selPag.value = '';
 
       const labelMod = document.getElementById('label-detalhe-mod');
       const hintMod = document.getElementById('hint-detalhe-mod');
@@ -1181,7 +1182,8 @@ function initWaForms() {
         'Modalidade': 'docs-membro',
         'Reinscrição': 'docs-reinscricao',
         'Gordus Project': 'docs-gordus',
-        'Aula experimental': 'docs-trial'
+        'Aula experimental': 'docs-trial',
+        'Treino Online': 'docs-default'
       };
       ['docs-membro', 'docs-reinscricao', 'docs-gordus', 'docs-trial', 'docs-default'].forEach(id => {
         const el = document.getElementById(id);

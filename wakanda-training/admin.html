@@ -73,6 +73,7 @@
           <button type="button" class="admin-nav-item" data-panel="sos"><span class="admin-nav-icon">♥</span><span class="admin-nav-label">SOS Doações</span></button>
           <button type="button" class="admin-nav-item" data-panel="clients"><span class="admin-nav-icon">◎</span><span class="admin-nav-label">Clientes</span></button>
           <button type="button" class="admin-nav-item" data-panel="trainings"><span class="admin-nav-icon">☰</span><span class="admin-nav-label">Treinos</span></button>
+          <button type="button" class="admin-nav-item" data-panel="academy"><span class="admin-nav-icon">▶</span><span class="admin-nav-label">Academy</span></button>
           <button type="button" class="admin-nav-item" data-panel="products"><span class="admin-nav-icon">▣</span><span class="admin-nav-label">Produtos</span></button>
           <button type="button" class="admin-nav-item" data-panel="zones"><span class="admin-nav-icon">⇢</span><span class="admin-nav-label">Entrega</span></button>
           <button type="button" class="admin-nav-item" data-panel="media"><span class="admin-nav-icon">▣</span><span class="admin-nav-label">Média</span></button>
@@ -279,6 +280,55 @@
             <input type="search" id="training-client-search" placeholder="Filtrar por nome…" autocomplete="off" style="flex:1;min-width:160px;" />
           </div>
           <div id="trainings-list" class="client-list"></div>
+        </section>
+
+        <!-- Academy Online videos -->
+        <section class="admin-panel" id="panel-academy">
+          <div class="admin-panel-header">
+            <h2>Academy — Vídeos online</h2>
+            <div style="display:flex;gap:0.4rem;flex-wrap:wrap;">
+              <button type="button" class="btn btn-sm btn-solid" id="btn-academy-new">+ Vídeo</button>
+              <button type="button" class="btn btn-sm btn-ghost" id="btn-academy-refresh">Actualizar</button>
+            </div>
+          </div>
+          <p class="text-muted" style="margin-bottom:0.75rem;font-size:0.85rem;">
+            Carrega o vídeo no Cloudinary (pasta sugerida <code>wakanda-training/academy</code>) e cola aqui o URL ou public_id.
+            Só membros com sessão válida vêem esta lista em <code>/membro</code>.
+          </p>
+          <div id="academy-form" class="form-shell" style="max-width:560px;margin-bottom:1.25rem;display:none;">
+            <input type="hidden" id="academy-id" />
+            <div class="form-row">
+              <label for="academy-title">Título (PT) *</label>
+              <input type="text" id="academy-title" required />
+            </div>
+            <div class="form-row">
+              <label for="academy-title-en">Título (EN)</label>
+              <input type="text" id="academy-title-en" />
+            </div>
+            <div class="form-row">
+              <label for="academy-url">Cloudinary URL *</label>
+              <input type="url" id="academy-url" placeholder="https://res.cloudinary.com/qcyzyqdm/video/upload/..." required />
+            </div>
+            <div class="form-row">
+              <label for="academy-public-id">Public ID (opcional)</label>
+              <input type="text" id="academy-public-id" placeholder="wakanda-training/academy/..." />
+            </div>
+            <div class="form-row" style="display:flex;gap:0.75rem;">
+              <div style="flex:1;">
+                <label for="academy-sort">Ordem</label>
+                <input type="number" id="academy-sort" value="0" />
+              </div>
+              <div style="flex:1;">
+                <label for="academy-published">Publicado em</label>
+                <input type="date" id="academy-published" />
+              </div>
+            </div>
+            <div style="display:flex;gap:0.5rem;margin-top:0.75rem;">
+              <button type="button" class="btn btn-solid btn-sm" id="btn-academy-save">Guardar</button>
+              <button type="button" class="btn btn-ghost btn-sm" id="btn-academy-cancel">Cancelar</button>
+            </div>
+          </div>
+          <div id="academy-list" class="client-list"></div>
         </section>
 
     <!-- Products -->

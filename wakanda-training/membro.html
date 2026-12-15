@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Área do Membro — Wakanda Training</title>
+  <meta name="robots" content="noindex" />
+  <link rel="icon" href="images/favicon.jpg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Anton&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/styles.css" />
+  <link rel="stylesheet" href="css/membro.css" />
+</head>
+<body>
+  <div class="membro-shell" id="membro-shell" hidden>
+    <aside class="membro-sidebar">
+      <div class="membro-brand">
+        <img src="images/logo-sm.jpg" alt="" width="36" height="36" />
+        <div>
+          <span>WAKANDA</span>
+          <small data-i18n="membro.area">Área do membro</small>
+        </div>
+      </div>
+      <nav class="membro-nav" aria-label="Área do membro">
+        <button type="button" class="active" data-section="treino" data-i18n="membro.nav.treino">Treino</button>
+        <button type="button" data-section="plano" data-i18n="membro.nav.plano">Plano</button>
+        <button type="button" data-section="conta" data-i18n="membro.nav.conta">Minha conta</button>
+      </nav>
+      <div class="membro-sidebar-foot">
+        <a href="/" data-i18n="membro.site">Ver website</a>
+        <button type="button" class="logout" id="btn-logout" data-i18n="membro.logout">Sair</button>
+      </div>
+    </aside>
+
+    <main class="membro-main">
+      <!-- Treino -->
+      <section class="membro-panel active" id="panel-treino">
+        <h1 data-i18n="membro.treino.title">Treino</h1>
+        <p style="color:var(--text-muted);margin-bottom:1.25rem;max-width:560px;" data-i18n="membro.treino.lead">
+          Programa diário online — Dezembro e Janeiro. Treina em casa, no ginásio ou na rua.
+        </p>
+        <div id="video-list" class="video-list" aria-live="polite"></div>
+      </section>
+
+      <!-- Plano -->
+      <section class="membro-panel" id="panel-plano">
+        <h1 data-i18n="membro.plano.title">Plano</h1>
+        <div class="membro-profile-card" id="plano-profile">
+          <img id="plano-photo" src="images/logo-sm.jpg" alt="" width="56" height="56" />
+          <div>
+            <div class="name" id="plano-name">—</div>
+            <div class="meta" id="plano-meta">—</div>
+          </div>
+        </div>
+        <div class="plan-card">
+          <div class="plan-title" id="plan-name">Acesso Online</div>
+          <div class="badges">
+            <span class="badge ok" id="plan-badge-status">ACTIVO</span>
+            <span class="badge" id="plan-badge-online">ONLINE</span>
+          </div>
+          <div class="plan-grid">
+            <div>
+              <div class="lbl" data-i18n="membro.plano.pack">Pack / plano</div>
+              <div id="plan-pack">—</div>
+            </div>
+            <div>
+              <div class="lbl" data-i18n="membro.plano.cycle">Período</div>
+              <div id="plan-cycle">Dez 2026 – Jan 2027</div>
+            </div>
+            <div>
+              <div class="lbl" data-i18n="membro.plano.start">Início</div>
+              <div id="plan-start">—</div>
+            </div>
+            <div>
+              <div class="lbl" data-i18n="membro.plano.end">Fim</div>
+              <div id="plan-end">—</div>
+            </div>
+          </div>
+          <p style="margin-top:1rem;font-size:0.9rem;color:var(--text-muted);" data-i18n="membro.plano.note">
+            Gratuito para atletas com mensalidade paga. O espaço físico está temporariamente offline — a Wakanda continua a treinar online.
+          </p>
+        </div>
+      </section>
+
+      <!-- Minha conta -->
+      <section class="membro-panel" id="panel-conta">
+        <h1 data-i18n="membro.conta.title">Minha conta</h1>
+        <div class="plan-card">
+          <div class="plan-grid">
+            <div>
+              <div class="lbl" data-i18n="membro.conta.name">Nome</div>
+              <div id="acct-name">—</div>
+            </div>
+            <div>
+              <div class="lbl" data-i18n="membro.conta.email">Email</div>
+              <div id="acct-email">—</div>
+            </div>
+            <div>
+              <div class="lbl" data-i18n="membro.conta.member">Nº sócio</div>
+              <div id="acct-number">—</div>
+            </div>
+            <div>
+              <div class="lbl" data-i18n="membro.conta.lastlogin">Último acesso</div>
+              <div id="acct-last">—</div>
+            </div>
+          </div>
+          <p style="margin-top:1.25rem;font-size:0.9rem;color:var(--text-muted);" data-i18n="membro.conta.pwdnote">
+            Para alterar a palavra-passe, contacte o ginásio. Em breve estará disponível aqui.
+          </p>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <div id="membro-loading" style="min-height:100vh;display:flex;align-items:center;justify-content:center;color:#A3A3A3;font-family:Inter,system-ui,sans-serif;">
+    A carregar…
+  </div>
+
+  <script src="js/i18n.js"></script>
+  <script src="js/membro.js"></script>
+</body>
+</html>

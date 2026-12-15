@@ -1,0 +1,182 @@
+/**
+ * /membro — protected member panel
+ */
+(function () {
+  const API_BASE = 'https://wakanda-publish.workersdevao.workers.dev';
+  const TOKEN_KEY = 'wt_member_token';
+  const MEMBER_KEY = 'wt_member_profile';
+
+  const $ = (sel) => document.querySelector(sel);
+
+  function getToken() {
+    return sessionStorage.getItem(TOKEN_KEY) || localStorage.getItem(TOKEN_KEY) || '';
+  }
+
+  function clearSession() {
+    sessionStorage.removeItem(TOKEN_KEY);
+    sessionStorage.removeItem(MEMBER_KEY);
+    localStorage.removeItem(TOKEN_KEY);
+    localStorage.removeItem(MEMBER_KEY);
+  }
+
+  function getCachedMember() {
+    try {
+      const raw = sessionStorage.getItem(MEMBER_KEY) || localStorage.getItem(MEMBER_KEY);
+      return raw ? JSON.parse(raw) : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  function setCachedMember(member) {
+    const store = localStorage.getItem(TOKEN_KEY) ? localStorage : sessionStorage;
+    store.setItem(MEMBER_KEY, JSON.stringify(member));
+  }
+
+  async function apiGet(path) {
+    const token = getToken();
+    const res = await fetch(API_BASE + path, {
+      headers: { Authorization: 'Bearer ' + token }
+    });
+    const data = await res.json().catch(() => ({}));
+    if (res.status === 401) {
+      clearSession();
+      window.location.replace('/conta');
+      throw new Error('Sessão expirada');
+    }
+    if (!res.ok) throw new Error(data.error || 'Erro');
+    return data;
+  }
+
+  async function apiPost(path) {
+    const token = getToken();
+    const res = await fetch(API_BASE + path, {
+      method: 'POST',
+      headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+      body: '{}'
+    });
+    return res.json().catch(() => ({}));
+  }
+
+  function fmtDate(iso) {
+    if (!iso) return '—';
+    const d = String(iso).slice(0, 10);
+    const parts = d.split('-');
+    if (parts.length === 3) return parts[2] + '/' + parts[1] + '/' + parts[0];
+    return d;
+  }
+
+  function fillProfile(member) {
+    if (!member) return;
+    const name = member.name || '—';
+    const email = member.email || '';
+    const num = member.memberNumber != null ? 'Nº ' + member.memberNumber : '';
+    $('#plano-name').textContent = name;
+    $('#plano-meta').textContent = [num, email].filter(Boolean).join(' · ');
+    if (member.photoUrl) $('#plano-photo').src = member.photoUrl;
+
+    $('#plan-pack').textContent = member.planName || 'Acesso Online';
+    $('#plan-name').textContent = member.planName || 'Acesso Online';
+    $('#plan-start').textContent = fmtDate(member.planStart);
+    $('#plan-end').textContent = fmtDate(member.planEnd);
+
+    const status = (member.accountStatus || member.membershipStatus || 'activo').toUpperCase();
+    $('#plan-badge-status').textContent = status;
+
+    $('#acct-name').textContent = name;
+    $('#acct-email').textContent = email || '—';
+    $('#acct-number').textContent = member.memberNumber != null ? String(member.memberNumber) : '—';
+    $('#acct-last').textContent = member.lastLoginAt ? fmtDate(member.lastLoginAt) : '—';
+  }
+
+  function isCloudinaryVideo(url) {
+    return /res\.cloudinary\.com\/.+\/video\//.test(url) || /\.(mp4|webm|mov)(\?|$)/i.test(url);
+  }
+
+  function renderVideos(videos) {
+    const root = $('#video-list');
+    root.innerHTML = '';
+    if (!videos || !videos.length) {
+      root.innerHTML =
+        '<div class="video-empty" data-i18n="membro.treino.empty">' +
+        'Ainda não há treinos publicados. Volta em breve — a equipa está a carregar o programa diário.' +
+        '</div>';
+      return;
+    }
+    videos.forEach((v) => {
+      const item = document.createElement('article');
+      item.className = 'video-item';
+      const title = v.title || 'Treino';
+      const date = v.publishedAt ? fmtDate(v.publishedAt) : '';
+      const url = v.cloudinaryUrl || '';
+      let body = '';
+      if (url && isCloudinaryVideo(url)) {
+        body = '<video controls playsinline preload="metadata" src="' + url.replace(/"/g, '') + '"></video>';
+      } else if (url) {
+        // Generic embed / link fallback
+        body =
+          '<div style="padding:1rem;"><a href="' +
+          url.replace(/"/g, '') +
+          '" target="_blank" rel="noopener" style="color:var(--gold);">Abrir vídeo</a></div>';
+      }
+      item.innerHTML =
+        '<div class="video-head"><h3></h3><time></time></div><div class="video-body"></div>';
+      item.querySelector('h3').textContent = title;
+      item.querySelector('time').textContent = date;
+      item.querySelector('.video-body').innerHTML = body;
+      root.appendChild(item);
+    });
+  }
+
+  function setupNav() {
+    document.querySelectorAll('.membro-nav button').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const section = btn.getAttribute('data-section');
+        document.querySelectorAll('.membro-nav button').forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+        document.querySelectorAll('.membro-panel').forEach((p) => p.classList.remove('active'));
+        const panel = document.getElementById('panel-' + section);
+        if (panel) panel.classList.add('active');
+      });
+    });
+  }
+
+  async function init() {
+    const token = getToken();
+    if (!token) {
+      window.location.replace('/conta');
+      return;
+    }
+
+    let member = getCachedMember();
+    try {
+      const me = await apiGet('/member/me');
+      member = me.member;
+      setCachedMember(member);
+    } catch (_) {
+      return;
+    }
+
+    fillProfile(member);
+    $('#membro-loading').hidden = true;
+    $('#membro-shell').hidden = false;
+    setupNav();
+
+    try {
+      const vid = await apiGet('/member/videos');
+      renderVideos(vid.videos || []);
+    } catch (_) {
+      renderVideos([]);
+    }
+
+    $('#btn-logout').addEventListener('click', async () => {
+      try {
+        await apiPost('/member/logout');
+      } catch (_) {}
+      clearSession();
+      window.location.href = '/conta';
+    });
+  }
+
+  init();
+})();

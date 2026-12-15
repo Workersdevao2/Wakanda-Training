@@ -7,15 +7,21 @@
  * GET  /submissions          — admin password → list submissions (soft-delete aware)
  * POST /submissions/status   — admin password + id + handled → update
  * POST /submissions/delete   — admin password + id → soft-delete
- * POST /admin/data           — admin: clients + trainings on D1 (password)
+ * POST /admin/data           — admin: clients + trainings + academy videos on D1 (password)
  * GET  /members              — list clients from D1 (compat; prefer /admin/data)
  * POST /media/delete         — admin password + publicId → Cloudinary destroy
  * GET  /sos-donations        — public SOS donation list + progress (D1)
  * POST /sos-donations        — admin password + full payload → D1
+ * POST /member/register      — public: create portal account (email must exist in clients)
+ * POST /member/login         — public: email + password → session token
+ * GET  /member/me            — Bearer token → safe member profile
+ * GET  /member/videos        — Bearer token → published academy videos
+ * POST /member/logout        — Bearer token → revoke session
  * GET  /health
  *
  * Secrets: ADMIN_PASSWORD, CLOUDINARY_*
- * D1 binding: DB (wakanda-db) — clients, trainings, submissions, sos_*, catalog_cache
+ * D1 binding: DB (wakanda-db) — clients, trainings, submissions, sos_*, catalog_cache,
+ *            academy_videos, member_sessions
  */
 
 const CORS_HEADERS = {
@@ -96,6 +102,23 @@ export default {
 
       if (request.method === 'POST' && path === '/sos-donations') {
         return handleSaveSosDonations(request, env);
+      }
+
+      // Member portal (Área do Membro)
+      if (request.method === 'POST' && path === '/member/register') {
+        return handleMemberRegister(request, env);
+      }
+      if (request.method === 'POST' && path === '/member/login') {
+        return handleMemberLogin(request, env);
+      }
+      if (request.method === 'GET' && path === '/member/me') {
+        return handleMemberMe(request, env);
+      }
+      if (request.method === 'GET' && path === '/member/videos') {
+        return handleMemberVideos(request, env);
+      }
+      if (request.method === 'POST' && path === '/member/logout') {
+        return handleMemberLogout(request, env);
       }
 
       return json({ error: 'Not found' }, 404);
@@ -1331,9 +1354,387 @@ async function handleAdminData(request, env) {
       return json({ ok: true, history: res.results || [] });
     }
 
+    // --- Academy videos (admin) ---
+    if (action === 'list_academy_videos') {
+      const videos = await d1ListAcademyVideos(env, { includeDeleted: !!(data && data.includeDeleted) });
+      return json({ ok: true, videos });
+    }
+
+    if (action === 'save_academy_video' && data) {
+      const saved = await d1SaveAcademyVideo(env, data);
+      await d1Audit(env, 'save_academy_video', 'academy_video', saved.id, saved.title || '', adminName);
+      return json({ ok: true, video: saved });
+    }
+
+    if (action === 'delete_academy_video' && data && data.id) {
+      await d1SoftDeleteAcademyVideo(env, data.id);
+      await d1Audit(env, 'delete_academy_video', 'academy_video', String(data.id), 'soft-delete', adminName);
+      return json({ ok: true });
+    }
+
+    if (action === 'set_member_account' && data && data.id) {
+      const result = await d1SetMemberAccount(env, data);
+      await d1Audit(env, 'set_member_account', 'client', String(data.id), JSON.stringify({
+        accountStatus: data.accountStatus,
+        clearPassword: !!data.clearPassword
+      }), adminName);
+      return json({ ok: true, ...result });
+    }
+
     return json({ error: 'Unknown action: ' + (action || '') }, 400);
   } catch (e) {
     console.error('handleAdminData', e);
     return json({ error: (e && e.message) || 'Server error' }, 500);
   }
+}
+
+/* ========== Member portal (Área do Membro) ========== */
+
+const SESSION_TTL_MS = 14 * 24 * 60 * 60 * 1000; // 14 days
+const PBKDF2_ITERATIONS = 100000;
+
+function b64FromBuf(buf) {
+  const bytes = new Uint8Array(buf);
+  let s = '';
+  for (let i = 0; i < bytes.length; i++) s += String.fromCharCode(bytes[i]);
+  return btoa(s);
+}
+
+function bufFromB64(b64) {
+  const s = atob(b64);
+  const bytes = new Uint8Array(s.length);
+  for (let i = 0; i < s.length; i++) bytes[i] = s.charCodeAt(i);
+  return bytes.buffer;
+}
+
+async function hashPassword(password) {
+  const salt = crypto.getRandomValues(new Uint8Array(16));
+  const enc = new TextEncoder();
+  const key = await crypto.subtle.importKey('raw', enc.encode(password), 'PBKDF2', false, ['deriveBits']);
+  const bits = await crypto.subtle.deriveBits(
+    { name: 'PBKDF2', salt, iterations: PBKDF2_ITERATIONS, hash: 'SHA-256' },
+    key,
+    256
+  );
+  return b64FromBuf(salt) + ':' + b64FromBuf(bits);
+}
+
+async function verifyPassword(password, stored) {
+  if (!stored || typeof stored !== 'string' || stored.indexOf(':') < 0) return false;
+  const [saltB64, hashB64] = stored.split(':');
+  if (!saltB64 || !hashB64) return false;
+  try {
+    const salt = bufFromB64(saltB64);
+    const enc = new TextEncoder();
+    const key = await crypto.subtle.importKey('raw', enc.encode(password), 'PBKDF2', false, ['deriveBits']);
+    const bits = await crypto.subtle.deriveBits(
+      { name: 'PBKDF2', salt, iterations: PBKDF2_ITERATIONS, hash: 'SHA-256' },
+      key,
+      256
+    );
+    const a = new Uint8Array(bits);
+    const b = new Uint8Array(bufFromB64(hashB64));
+    if (a.length !== b.length) return false;
+    let diff = 0;
+    for (let i = 0; i < a.length; i++) diff |= a[i] ^ b[i];
+    return diff === 0;
+  } catch (_) {
+    return false;
+  }
+}
+
+function randomToken() {
+  const bytes = crypto.getRandomValues(new Uint8Array(32));
+  return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+function bearerToken(request) {
+  const h = request.headers.get('Authorization') || '';
+  const m = h.match(/^Bearer\s+(.+)$/i);
+  return m ? m[1].trim() : '';
+}
+
+function safeMember(row) {
+  if (!row) return null;
+  return {
+    id: row.id,
+    memberNumber: row.member_number,
+    name: row.name,
+    email: row.email,
+    phone: row.phone,
+    photoUrl: row.photo_url || null,
+    planName: row.plan_name || row.pack || null,
+    planStart: row.plan_start || null,
+    planEnd: row.plan_end || null,
+    membershipStatus: row.membership_status || null,
+    accountStatus: row.account_status || null,
+    lastLoginAt: row.last_login_at || null,
+    classesTotal: row.classes_total != null ? row.classes_total : null,
+    classesUsed: row.classes_used != null ? row.classes_used : 0
+  };
+}
+
+async function d1FindClientByEmail(env, email) {
+  const e = String(email || '').trim().toLowerCase();
+  if (!e) return null;
+  const res = await env.DB.prepare(
+    `SELECT id, member_number, name, phone, email, photo_url, plan_name, pack,
+            plan_start, plan_end, membership_status, account_status, last_login_at,
+            password_hash, deleted_at, classes_total, classes_used
+     FROM clients WHERE lower(email) = ? LIMIT 5`
+  ).bind(e).all();
+  const rows = res.results || [];
+  // Prefer non-deleted
+  const active = rows.find((r) => !r.deleted_at);
+  return active || rows[0] || null;
+}
+
+async function d1CreateSession(env, clientId) {
+  const token = randomToken();
+  const now = new Date();
+  const expires = new Date(now.getTime() + SESSION_TTL_MS);
+  await env.DB.prepare(
+    'INSERT INTO member_sessions (token, client_id, expires_at, created_at) VALUES (?, ?, ?, ?)'
+  ).bind(token, String(clientId), expires.toISOString(), now.toISOString()).run();
+  return { token, expiresAt: expires.toISOString() };
+}
+
+async function d1SessionClient(env, token) {
+  if (!token) return null;
+  const row = await env.DB.prepare(
+    `SELECT s.token, s.client_id, s.expires_at, c.id, c.member_number, c.name, c.phone, c.email,
+            c.photo_url, c.plan_name, c.pack, c.plan_start, c.plan_end, c.membership_status,
+            c.account_status, c.last_login_at, c.deleted_at, c.classes_total, c.classes_used
+     FROM member_sessions s
+     JOIN clients c ON c.id = s.client_id
+     WHERE s.token = ? LIMIT 1`
+  ).bind(token).first();
+  if (!row) return null;
+  if (row.deleted_at) return null;
+  if (row.account_status === 'suspended') return null;
+  if (row.expires_at && new Date(row.expires_at) < new Date()) {
+    try {
+      await env.DB.prepare('DELETE FROM member_sessions WHERE token = ?').bind(token).run();
+    } catch (_) {}
+    return null;
+  }
+  return row;
+}
+
+async function handleMemberRegister(request, env) {
+  if (!env.DB) return json({ error: 'D1 not configured' }, 503);
+  const body = await request.json().catch(() => null);
+  if (!body) return json({ error: 'Invalid body' }, 400);
+  const email = String(body.email || '').trim().toLowerCase();
+  const password = String(body.password || '');
+  if (!email || !email.includes('@')) {
+    return json({ error: 'Email inválido.' }, 400);
+  }
+  if (password.length < 6) {
+    return json({ error: 'A palavra-passe deve ter no mínimo 6 caracteres.' }, 400);
+  }
+
+  const client = await d1FindClientByEmail(env, email);
+  if (!client || client.deleted_at) {
+    return json({
+      error: 'A conta só pode ser criada com o email já associado ao seu registo de sócio.'
+    }, 404);
+  }
+  if (client.account_status === 'suspended') {
+    return json({ error: 'Esta conta está suspensa. Contacte o ginásio.' }, 403);
+  }
+  if (client.password_hash) {
+    return json({
+      error: 'Já existe uma conta com este email. Use Entrar ou recupere a palavra-passe no ginásio.'
+    }, 409);
+  }
+
+  const password_hash = await hashPassword(password);
+  const now = new Date().toISOString();
+  await env.DB.prepare(
+    `UPDATE clients SET password_hash = ?, account_status = 'active', updated_at = ? WHERE id = ?`
+  ).bind(password_hash, now, client.id).run();
+
+  const session = await d1CreateSession(env, client.id);
+  const refreshed = await d1FindClientByEmail(env, email);
+  return json({
+    ok: true,
+    token: session.token,
+    expiresAt: session.expiresAt,
+    member: safeMember(refreshed || client)
+  });
+}
+
+async function handleMemberLogin(request, env) {
+  if (!env.DB) return json({ error: 'D1 not configured' }, 503);
+  const body = await request.json().catch(() => null);
+  if (!body) return json({ error: 'Invalid body' }, 400);
+  const email = String(body.email || '').trim().toLowerCase();
+  const password = String(body.password || '');
+  if (!email || !password) {
+    return json({ error: 'Email e palavra-passe são obrigatórios.' }, 400);
+  }
+
+  const client = await d1FindClientByEmail(env, email);
+  if (!client || client.deleted_at || !client.password_hash) {
+    return json({ error: 'Email ou palavra-passe incorrectos.' }, 401);
+  }
+  if (client.account_status === 'suspended') {
+    return json({ error: 'Esta conta está suspensa. Contacte o ginásio.' }, 403);
+  }
+
+  const ok = await verifyPassword(password, client.password_hash);
+  if (!ok) {
+    return json({ error: 'Email ou palavra-passe incorrectos.' }, 401);
+  }
+
+  const now = new Date().toISOString();
+  await env.DB.prepare(
+    `UPDATE clients SET last_login_at = ?, account_status = COALESCE(NULLIF(account_status, ''), 'active'), updated_at = ? WHERE id = ?`
+  ).bind(now, now, client.id).run();
+
+  const session = await d1CreateSession(env, client.id);
+  client.last_login_at = now;
+  client.account_status = client.account_status || 'active';
+  return json({
+    ok: true,
+    token: session.token,
+    expiresAt: session.expiresAt,
+    member: safeMember(client)
+  });
+}
+
+async function handleMemberMe(request, env) {
+  if (!env.DB) return json({ error: 'D1 not configured' }, 503);
+  const token = bearerToken(request);
+  const row = await d1SessionClient(env, token);
+  if (!row) return json({ error: 'Sessão inválida ou expirada.' }, 401);
+  return json({ ok: true, member: safeMember(row) });
+}
+
+async function handleMemberVideos(request, env) {
+  if (!env.DB) return json({ error: 'D1 not configured' }, 503);
+  const token = bearerToken(request);
+  const row = await d1SessionClient(env, token);
+  if (!row) return json({ error: 'Sessão inválida ou expirada.' }, 401);
+  const videos = await d1ListAcademyVideos(env, { includeDeleted: false, publishedOnly: true });
+  return json({ ok: true, videos });
+}
+
+async function handleMemberLogout(request, env) {
+  if (!env.DB) return json({ error: 'D1 not configured' }, 503);
+  const token = bearerToken(request);
+  if (token) {
+    try {
+      await env.DB.prepare('DELETE FROM member_sessions WHERE token = ?').bind(token).run();
+    } catch (_) {}
+  }
+  return json({ ok: true });
+}
+
+/* ---------- Academy videos D1 ---------- */
+
+function rowToAcademyVideo(r) {
+  if (!r) return null;
+  return {
+    id: r.id,
+    title: r.title,
+    titleEn: r.title_en || null,
+    description: r.description || null,
+    descriptionEn: r.description_en || null,
+    cloudinaryPublicId: r.cloudinary_public_id || null,
+    cloudinaryUrl: r.cloudinary_url,
+    thumbnailUrl: r.thumbnail_url || null,
+    sortOrder: r.sort_order != null ? r.sort_order : 0,
+    publishedAt: r.published_at || null,
+    createdAt: r.created_at || null,
+    updatedAt: r.updated_at || null,
+    deletedAt: r.deleted_at || null
+  };
+}
+
+async function d1ListAcademyVideos(env, opts) {
+  opts = opts || {};
+  let sql = `SELECT id, title, title_en, description, description_en,
+                    cloudinary_public_id, cloudinary_url, thumbnail_url,
+                    sort_order, published_at, created_at, updated_at, deleted_at
+             FROM academy_videos WHERE 1=1`;
+  if (!opts.includeDeleted) sql += ' AND deleted_at IS NULL';
+  if (opts.publishedOnly) sql += ' AND (published_at IS NULL OR published_at <= datetime(\'now\'))';
+  sql += ' ORDER BY sort_order ASC, published_at DESC, created_at DESC';
+  const res = await env.DB.prepare(sql).all();
+  return (res.results || []).map(rowToAcademyVideo);
+}
+
+async function d1SaveAcademyVideo(env, data) {
+  const now = new Date().toISOString();
+  const id = String(data.id || ('vid_' + randomToken().slice(0, 12)));
+  const title = String(data.title || data.titlePt || '').trim();
+  if (!title) throw new Error('Título obrigatório');
+  const url = String(data.cloudinaryUrl || data.cloudinary_url || '').trim();
+  if (!url) throw new Error('URL Cloudinary obrigatória');
+
+  const existing = await env.DB.prepare('SELECT id, created_at FROM academy_videos WHERE id = ?').bind(id).first();
+  const createdAt = (existing && existing.created_at) || now;
+
+  await env.DB.prepare(
+    `INSERT INTO academy_videos (
+      id, title, title_en, description, description_en,
+      cloudinary_public_id, cloudinary_url, thumbnail_url,
+      sort_order, published_at, created_at, updated_at, deleted_at
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL)
+    ON CONFLICT(id) DO UPDATE SET
+      title=excluded.title,
+      title_en=excluded.title_en,
+      description=excluded.description,
+      description_en=excluded.description_en,
+      cloudinary_public_id=excluded.cloudinary_public_id,
+      cloudinary_url=excluded.cloudinary_url,
+      thumbnail_url=excluded.thumbnail_url,
+      sort_order=excluded.sort_order,
+      published_at=excluded.published_at,
+      updated_at=excluded.updated_at,
+      deleted_at=NULL`
+  ).bind(
+    id,
+    title,
+    data.titleEn || data.title_en || null,
+    data.description || null,
+    data.descriptionEn || data.description_en || null,
+    data.cloudinaryPublicId || data.cloudinary_public_id || null,
+    url,
+    data.thumbnailUrl || data.thumbnail_url || null,
+    data.sortOrder != null ? Number(data.sortOrder) : (data.sort_order != null ? Number(data.sort_order) : 0),
+    data.publishedAt || data.published_at || now,
+    createdAt,
+    now
+  ).run();
+
+  const row = await env.DB.prepare('SELECT * FROM academy_videos WHERE id = ?').bind(id).first();
+  return rowToAcademyVideo(row);
+}
+
+async function d1SoftDeleteAcademyVideo(env, id) {
+  const now = new Date().toISOString();
+  await env.DB.prepare(
+    'UPDATE academy_videos SET deleted_at = ?, updated_at = ? WHERE id = ?'
+  ).bind(now, now, String(id)).run();
+}
+
+async function d1SetMemberAccount(env, data) {
+  const id = String(data.id);
+  const now = new Date().toISOString();
+  if (data.clearPassword) {
+    await env.DB.prepare(
+      `UPDATE clients SET password_hash = NULL, account_status = ?, updated_at = ? WHERE id = ?`
+    ).bind(data.accountStatus || 'pending', now, id).run();
+  } else if (data.accountStatus != null) {
+    await env.DB.prepare(
+      `UPDATE clients SET account_status = ?, updated_at = ? WHERE id = ?`
+    ).bind(String(data.accountStatus), now, id).run();
+  }
+  if (data.accountStatus === 'suspended' || data.clearPassword) {
+    await env.DB.prepare('DELETE FROM member_sessions WHERE client_id = ?').bind(id).run();
+  }
+  return { id, accountStatus: data.accountStatus || null, passwordCleared: !!data.clearPassword };
 }
