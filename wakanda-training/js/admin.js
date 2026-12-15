@@ -2410,9 +2410,78 @@
       pausado: 'Pausado',
       cancelado: 'Cancelado',
       arquivado: 'Arquivado',
-      trash: 'Lixeira'
+      trash: 'Lixeira',
+      em_divida: 'Em dívida',
+      pendente: 'Pendente'
     };
     return map[st] || st || '—';
+  }
+
+  function clientInitials(name) {
+    const parts = String(name || '')
+      .trim()
+      .split(/\s+/)
+      .filter(Boolean);
+    if (!parts.length) return '?';
+    if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+    return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+  }
+
+  function formatDatePT(iso) {
+    if (!iso) return '';
+    const s = String(iso).slice(0, 10);
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s);
+    if (!m) return s;
+    return m[3] + '/' + m[2] + '/' + m[1];
+  }
+
+  function daysUntilEnd(endIso) {
+    if (!endIso) return null;
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const endD = new Date(String(endIso).slice(0, 10) + 'T00:00:00');
+    if (isNaN(endD.getTime())) return null;
+    return Math.round((endD - today) / 86400000);
+  }
+
+  function daysPillHtml(days) {
+    if (days == null) return '';
+    if (days < 0) return '<span class="days-pill danger">' + days + ' dia(s)</span>';
+    if (days <= 7) return '<span class="days-pill warn">' + days + ' dia(s)</span>';
+    if (days <= 14) return '<span class="days-pill warn">' + days + ' dia(s)</span>';
+    return '<span class="days-pill ok">' + days + ' dia(s)</span>';
+  }
+
+  function addDaysISO(iso, days) {
+    const base = iso ? new Date(String(iso).slice(0, 10) + 'T12:00:00') : new Date();
+    if (isNaN(base.getTime())) base.setTime(Date.now());
+    base.setDate(base.getDate() + days);
+    return base.toISOString().slice(0, 10);
+  }
+
+  function todayISOLocal() {
+    const d = new Date();
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return y + '-' + m + '-' + day;
+  }
+
+  const CLIENT_ROW_ICO = {
+    renew:
+      '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.6-6.2"/><path d="M21 3v6h-6"/></svg>',
+    wa: '<svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor" aria-hidden="true"><path d="M12.04 2C6.58 2 2.15 6.4 2.15 11.84c0 2.08.62 4.02 1.7 5.63L2 22l4.7-1.53a9.86 9.86 0 0 0 5.34 1.55c5.46 0 9.89-4.4 9.89-9.84C21.93 6.4 17.5 2 12.04 2zm5.75 13.99c-.24.67-1.38 1.23-1.9 1.31-.49.07-1.1.1-1.78-.11-.41-.13-.94-.3-1.62-.59-2.85-1.23-4.7-4.1-4.84-4.29-.14-.19-1.15-1.53-1.15-2.92 0-1.39.73-2.07.99-2.36.26-.29.57-.36.76-.36h.55c.18 0 .41-.07.64.49.24.58.82 2 .89 2.15.07.14.12.31.02.5-.1.19-.14.31-.29.48-.14.17-.31.38-.44.51-.14.14-.29.29-.12.56.16.28.73 1.2 1.56 1.94 1.08.96 1.98 1.26 2.26 1.4.28.14.45.12.61-.07.17-.19.71-.83.9-1.11.19-.28.38-.23.64-.14.26.1 1.66.78 1.95.92.28.14.47.21.54.33.07.12.07.67-.17 1.34z"/></svg>',
+    edit: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>',
+    more: '<svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg>'
+  };
+
+  function setClientsFilter(filter) {
+    clientFilter = filter || 'all';
+    selectedClientIds.clear();
+    $$('.client-filter').forEach((b) => {
+      b.classList.toggle('active', (b.dataset.filter || 'all') === clientFilter);
+    });
+    renderMembers();
   }
 
 
@@ -2488,7 +2557,10 @@
       rows = rows.filter((m) => m.deletedAt);
     } else {
       rows = rows.filter((m) => !m.deletedAt);
-      if (clientFilter !== 'all') {
+      if (clientFilter === 'em_divida' || clientFilter === 'pendente') {
+        // Billing statuses not yet stored — empty until modelled
+        rows = [];
+      } else if (clientFilter !== 'all') {
         rows = rows.filter((m) => (m.computedStatus || memberComputedStatus(m)) === clientFilter);
       }
     }
@@ -2529,15 +2601,40 @@
       const s = m.computedStatus || memberComputedStatus(m);
       if (counts[s] != null) counts[s]++;
     });
-    const trash = members.filter((m) => m.deletedAt).length;
+    // Billing-derived tiles not yet modelled — show 0 (Búzios parity labels)
+    const divida = 0;
+    const pendente = 0;
+    const f = clientFilter;
     el.innerHTML =
-      '<div class="clients-summary-inner" style="display:flex;gap:0.75rem;flex-wrap:wrap;font-size:0.85rem;">' +
-      '<span><strong>' + live.length + '</strong> total</span>' +
-      '<span><strong>' + counts.activo + '</strong> activos</span>' +
-      '<span><strong>' + counts.a_expirar + '</strong> a expirar</span>' +
-      '<span><strong>' + counts.expirado + '</strong> expirados</span>' +
-      (trash ? '<span><strong>' + trash + '</strong> na lixeira</span>' : '') +
-      '</div>';
+      '<button type="button" class="stat ok' +
+      (f === 'activo' ? ' active' : '') +
+      '" data-stat-filter="activo" title="Filtrar activos"><strong>' +
+      counts.activo +
+      '</strong><span>Activos</span></button>' +
+      '<button type="button" class="stat warn' +
+      (f === 'a_expirar' ? ' active' : '') +
+      '" data-stat-filter="a_expirar" title="Filtrar a expirar"><strong>' +
+      counts.a_expirar +
+      '</strong><span>A expirar (7d)</span></button>' +
+      '<button type="button" class="stat danger' +
+      (f === 'expirado' ? ' active' : '') +
+      '" data-stat-filter="expirado" title="Filtrar expirados"><strong>' +
+      counts.expirado +
+      '</strong><span>Expirados</span></button>' +
+      '<button type="button" class="stat danger' +
+      (f === 'em_divida' ? ' active' : '') +
+      '" data-stat-filter="em_divida" title="Filtrar em dívida"><strong>' +
+      divida +
+      '</strong><span>Em dívida</span></button>' +
+      '<button type="button" class="stat neutral' +
+      (f === 'pendente' ? ' active' : '') +
+      '" data-stat-filter="pendente" title="Filtrar pendentes"><strong>' +
+      pendente +
+      '</strong><span>Pendentes</span></button>';
+
+    el.querySelectorAll('[data-stat-filter]').forEach((btn) => {
+      btn.addEventListener('click', () => setClientsFilter(btn.dataset.statFilter || 'all'));
+    });
   }
 
   function renderMembers() {
@@ -2550,7 +2647,10 @@
 
     const rows = filteredMembers();
     if (!rows.length) {
-      list.innerHTML = '<p class="text-muted">Nenhum cliente neste filtro.</p>';
+      list.innerHTML =
+        '<div class="clients-empty">Nenhum cliente neste filtro' +
+        (clientSearch ? ' / pesquisa' : '') +
+        '.</div>';
       updateBulkBar();
       return;
     }
@@ -2558,94 +2658,204 @@
     list.innerHTML = rows
       .map((m) => {
         const st = m.computedStatus || memberComputedStatus(m);
-        const classesInfo =
-          m.classesTotal != null
-            ? (m.classesUsed || 0) + ' / ' + m.classesTotal
-            : '—';
-        const period =
-          clientStartDate(m) || clientEndDate(m)
-            ? (clientStartDate(m) || '?') + ' → ' + (clientEndDate(m) || '?')
-            : '—';
+        const end = clientEndDate(m);
+        const start = clientStartDate(m);
+        const days = daysUntilEnd(end);
+        const isExpired = st === 'expirado' || (days != null && days < 0);
+        const isExpiring = st === 'a_expirar' || (days != null && days >= 0 && days <= 7 && !isExpired);
+        const rowClass = isExpired
+          ? 'client-row row-expired'
+          : isExpiring
+            ? 'client-row row-expiring'
+            : 'client-row';
         const phone = clientPhone(m);
         const checked = selectedClientIds.has(m.id) ? ' checked' : '';
-        const num = m.memberNumber != null ? '#' + m.memberNumber + ' · ' : '';
+        const inTrash = !!m.deletedAt;
+        const mem = inTrash ? 'trash' : m.membershipStatus || m.status || st;
+        const periodDates =
+          start || end
+            ? esc(formatDatePT(start) + ' → ' + formatDatePT(end))
+            : '';
+        const contactBits = [phone, m.email].filter(Boolean).map(esc).join(' · ');
+        const planName = m.pack || m.planName || 'Sem plano';
+        const planMeta = [m.tipo, m.modalidade].filter(Boolean).map(esc).join(' · ');
+        const classesInfo =
+          m.classesTotal != null ? (m.classesUsed || 0) + ' / ' + m.classesTotal + ' aulas' : '';
+        const planMetaLine = [planMeta, classesInfo, m.taxaPaga ? 'Taxa paga' : '']
+          .filter(Boolean)
+          .join(' · ');
+        const initials = clientInitials(clientDisplayName(m));
+        const nameHtml =
+          (m.memberNumber != null
+            ? '<span class="member-n">Nº ' + esc(String(m.memberNumber)) + '</span> '
+            : '') + esc(clientDisplayName(m));
+
+        const btnRenew = inTrash
+          ? ''
+          : '<button type="button" class="icon-btn btn-renew" data-renew-member="' +
+            esc(m.id) +
+            '" title="Renovar" aria-label="Renovar">' +
+            CLIENT_ROW_ICO.renew +
+            '</button>';
+        const btnWa = phone
+          ? '<a class="icon-btn wa-btn" href="https://wa.me/' +
+            normalizeAoPhone(phone) +
+            '" target="_blank" rel="noopener" title="WhatsApp" aria-label="WhatsApp">' +
+            CLIENT_ROW_ICO.wa +
+            '</a>'
+          : '';
+        const btnEdit = inTrash
+          ? ''
+          : '<button type="button" class="icon-btn" data-edit-member="' +
+            esc(m.id) +
+            '" title="Editar" aria-label="Editar">' +
+            CLIENT_ROW_ICO.edit +
+            '</button>';
+        const btnRestore = inTrash
+          ? '<button type="button" class="icon-btn btn-restore" data-restore-member="' +
+            esc(m.id) +
+            '" title="Restaurar" aria-label="Restaurar" style="background:rgba(46,204,113,0.15);color:var(--admin-success);border-color:rgba(46,204,113,0.35)">↩</button>'
+          : '';
+
+        const secondaryButtons = inTrash
+          ? '<button type="button" data-restore-member="' +
+            esc(m.id) +
+            '">Restaurar</button>' +
+            '<button type="button" class="danger" data-delete-member="' +
+            esc(m.id) +
+            '" data-purge="1">Apagar já</button>'
+          : '<button type="button" data-edit-member="' +
+            esc(m.id) +
+            '">Editar</button>' +
+            (mem !== 'pausado' && mem !== 'arquivado'
+              ? '<button type="button" data-status-member="' +
+                esc(m.id) +
+                '" data-status-v="pausado">Pausar</button>'
+              : '') +
+            (mem === 'pausado' || mem === 'arquivado'
+              ? '<button type="button" data-status-member="' +
+                esc(m.id) +
+                '" data-status-v="activo">Reactivar</button>'
+              : '') +
+            (mem !== 'arquivado'
+              ? '<button type="button" data-archive-member="' +
+                esc(m.id) +
+                '">Arquivar</button>'
+              : '') +
+            '<button type="button" class="danger" data-delete-member="' +
+            esc(m.id) +
+            '">Lixeira</button>';
+
+        const needsAttention = isExpired || isExpiring;
+        const primaryIcons = inTrash
+          ? btnRestore + btnWa
+          : (needsAttention ? btnRenew + btnWa : btnEdit + btnRenew + btnWa) +
+            (needsAttention ? btnEdit : '');
+
         return (
-          '<article class="client-card" data-id="' +
+          '<div class="' +
+          rowClass +
+          '" data-id="' +
           esc(m.id) +
           '">' +
-          '<div class="client-card-top" style="display:flex;align-items:flex-start;gap:0.5rem;">' +
+          '<div class="row-check">' +
           '<input type="checkbox" class="client-select" data-id="' +
           esc(m.id) +
           '"' +
           checked +
-          ' />' +
-          '<div style="flex:1;min-width:0;">' +
-          '<h3 style="margin:0;">' +
-          esc(num + clientDisplayName(m)) +
-          '</h3>' +
-          '<span class="client-status ' +
+          ' aria-label="Seleccionar ' +
+          esc(clientDisplayName(m)) +
+          '">' +
+          '</div>' +
+          '<div class="row-main">' +
+          '<div class="row-identity">' +
+          '<button type="button" class="row-avatar" data-edit-member="' +
+          esc(m.id) +
+          '" title="Editar cliente" aria-label="Editar">' +
+          '<span class="row-avatar-initials">' +
+          esc(initials) +
+          '</span></button>' +
+          '<div class="row-identity-text">' +
+          '<span class="row-name" data-edit-member="' +
+          esc(m.id) +
+          '" title="Editar">' +
+          nameHtml +
+          '</span>' +
+          '<span class="row-badges">' +
+          '<span class="status-badge status-' +
           esc(st) +
           '">' +
-          esc(statusLabel(st)) +
+          esc(statusLabel(st).toLowerCase()) +
           '</span>' +
-          '</div></div>' +
-          '<div class="client-fields">' +
-          (phone ? '<div><strong>Tel:</strong> ' + esc(phone) + '</div>' : '') +
-          (m.email ? '<div><strong>Email:</strong> ' + esc(m.email) + '</div>' : '') +
-          '<div><strong>Tipo:</strong> ' +
-          esc(m.tipo || '—') +
-          (m.modalidade ? ' · ' + esc(m.modalidade) : '') +
-          '</div>' +
-          (m.pack || m.planName ? '<div><strong>Pack:</strong> ' + esc(m.pack || m.planName) + '</div>' : '') +
-          '<div><strong>Validade:</strong> ' +
-          esc(period) +
-          '</div>' +
-          '<div><strong>Aulas:</strong> ' +
-          esc(classesInfo) +
-          '</div>' +
-          (m.taxaPaga ? '<div><strong>Taxa:</strong> paga</div>' : '') +
-          (m.notes ? '<div><strong>Notas:</strong> ' + esc(m.notes) + '</div>' : '') +
-          '</div>' +
-          '<div class="client-actions">' +
-          (phone
-            ? '<a class="btn btn-sm btn-solid" href="https://wa.me/' +
-              normalizeAoPhone(phone) +
-              '" target="_blank" rel="noopener">WhatsApp</a>'
+          (isExpiring && st !== 'a_expirar'
+            ? '<span class="status-badge status-a_expirar">a expirar</span>'
             : '') +
-          '<button type="button" class="btn btn-sm btn-ghost" data-edit-member="' +
-          esc(m.id) +
-          '">Editar</button>' +
-          (m.deletedAt
-            ? '<button type="button" class="btn btn-sm btn-ghost" data-restore-member="' +
-              esc(m.id) +
-              '">Restaurar</button>'
-            : '<button type="button" class="btn btn-sm btn-danger" data-delete-member="' +
-              esc(m.id) +
-              '">Apagar</button>') +
-          '</div></article>'
+          '</span>' +
+          '<div class="row-contact">' +
+          (contactBits || '—') +
+          '</div>' +
+          '</div></div></div>' +
+          '<div class="row-plan">' +
+          '<div class="plan-name">' +
+          esc(planName) +
+          '</div>' +
+          (planMetaLine ? '<div class="plan-meta">' + planMetaLine + '</div>' : '') +
+          '</div>' +
+          '<div class="row-period">' +
+          (periodDates ? '<span class="period-dates">' + periodDates + '</span>' : '') +
+          daysPillHtml(days) +
+          '</div>' +
+          '<div class="row-actions">' +
+          primaryIcons +
+          '<details class="row-more">' +
+          '<summary class="icon-btn" title="Mais acções" aria-label="Mais acções">' +
+          CLIENT_ROW_ICO.more +
+          '</summary>' +
+          '<div class="more-menu">' +
+          secondaryButtons +
+          '</div></details>' +
+          '</div>' +
+          (m.notes ? '<div class="row-notes">' + esc(m.notes) + '</div>' : '') +
+          '</div>'
         );
       })
       .join('');
 
-    $$('[data-edit-member]').forEach((btn) => {
-      btn.addEventListener('click', () => {
+    list.querySelectorAll('[data-edit-member]').forEach((btn) => {
+      btn.addEventListener('click', (e) => {
+        e.preventDefault();
         const m = members.find((x) => x.id === btn.dataset.editMember);
         if (m) openMemberModal(m);
       });
     });
-    $$('[data-delete-member]').forEach((btn) => {
+    list.querySelectorAll('[data-renew-member]').forEach((btn) => {
+      btn.addEventListener('click', () => quickRenewMember(btn.dataset.renewMember));
+    });
+    list.querySelectorAll('[data-delete-member]').forEach((btn) => {
       btn.addEventListener('click', async () => {
-        const ok = await adminConfirm('Apagar cliente', '<p>Enviar para a lixeira (recuperável 30 dias)?</p>', {
-          okLabel: 'Apagar',
-          danger: true
-        });
+        const purge = btn.getAttribute('data-purge') === '1';
+        const ok = await adminConfirm(
+          purge ? 'Apagar permanentemente' : 'Apagar cliente',
+          purge
+            ? '<p>Apagar já, sem recuperação?</p>'
+            : '<p>Enviar para a lixeira (recuperável 30 dias)?</p>',
+          { okLabel: 'Apagar', danger: true }
+        );
         if (ok) deleteMember(btn.dataset.deleteMember, true);
       });
     });
-    $$('[data-restore-member]').forEach((btn) => {
+    list.querySelectorAll('[data-restore-member]').forEach((btn) => {
       btn.addEventListener('click', () => restoreMember(btn.dataset.restoreMember));
     });
-    $$('.client-select').forEach((cb) => {
+    list.querySelectorAll('[data-archive-member]').forEach((btn) => {
+      btn.addEventListener('click', () => setMemberStatus(btn.dataset.archiveMember, 'arquivado'));
+    });
+    list.querySelectorAll('[data-status-member]').forEach((btn) => {
+      btn.addEventListener('click', () =>
+        setMemberStatus(btn.dataset.statusMember, btn.dataset.statusV || 'activo')
+      );
+    });
+    list.querySelectorAll('.client-select').forEach((cb) => {
       cb.addEventListener('change', () => {
         if (cb.checked) selectedClientIds.add(cb.dataset.id);
         else selectedClientIds.delete(cb.dataset.id);
@@ -2653,6 +2863,70 @@
       });
     });
     updateBulkBar();
+  }
+
+  async function setMemberStatus(id, status) {
+    const m = members.find((x) => x.id === id);
+    if (!m) return;
+    try {
+      await adminData(
+        'update_client',
+        Object.assign({}, m, { membershipStatus: status, status: status })
+      );
+      m.membershipStatus = status;
+      m.status = status;
+      m.computedStatus = memberComputedStatus(m);
+      renderMembers();
+      renderDashboard();
+      toast('Estado: ' + statusLabel(status), 'success');
+    } catch (e) {
+      if (e.message === 'Unauthorized') return;
+      toast('Erro: ' + e.message, 'error');
+    }
+  }
+
+  async function quickRenewMember(id) {
+    const m = members.find((x) => x.id === id);
+    if (!m) return;
+    const today = todayISOLocal();
+    const currentEnd = clientEndDate(m);
+    const daysLeft = daysUntilEnd(currentEnd);
+    const startFrom = currentEnd && daysLeft != null && daysLeft >= 0 ? currentEnd : today;
+    const newEnd = addDaysISO(startFrom, 30);
+    const ok = await adminConfirm(
+      'Renovar período',
+      '<p>Renovar <strong>' +
+        esc(clientDisplayName(m)) +
+        '</strong> até <strong>' +
+        esc(formatDatePT(newEnd)) +
+        '</strong> (+30 dias a partir de ' +
+        esc(formatDatePT(startFrom)) +
+        ')?</p>',
+      { okLabel: 'Renovar' }
+    );
+    if (!ok) return;
+    const payload = Object.assign({}, m, {
+      planStart: clientStartDate(m) || startFrom,
+      planEnd: newEnd,
+      startDate: clientStartDate(m) || startFrom,
+      endDate: newEnd,
+      membershipStatus: 'activo',
+      status: 'activo'
+    });
+    try {
+      const data = await adminData('update_client', payload);
+      const saved = data.client || payload;
+      saved.computedStatus = memberComputedStatus(saved);
+      const idx = members.findIndex((x) => x.id === id);
+      if (idx >= 0) members[idx] = Object.assign({}, members[idx], saved);
+      else members.push(saved);
+      renderMembers();
+      renderDashboard();
+      toast('Período renovado até ' + formatDatePT(newEnd), 'success');
+    } catch (e) {
+      if (e.message === 'Unauthorized') return;
+      toast('Erro: ' + e.message, 'error');
+    }
   }
 
   function updateBulkBar() {
@@ -3422,11 +3696,7 @@
     });
     $$('.client-filter').forEach((btn) => {
       btn.addEventListener('click', () => {
-        $$('.client-filter').forEach((b) => b.classList.remove('active'));
-        btn.classList.add('active');
-        clientFilter = btn.dataset.filter || 'all';
-        selectedClientIds.clear();
-        renderMembers();
+        setClientsFilter(btn.dataset.filter || 'all');
       });
     });
     $('#client-search')?.addEventListener('input', (e) => {
