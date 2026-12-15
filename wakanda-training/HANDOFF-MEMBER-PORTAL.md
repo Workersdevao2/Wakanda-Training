@@ -28,11 +28,17 @@
 - Payments / renewal flow
 - Training history inside the panel
 - Lives calendar / push
-- Signed Cloudinary delivery (v1 uses public Cloudinary video URLs; list is gated)
 
 ### Change password
 - `POST /member/change-password` — Bearer + `{ currentPassword, newPassword }` (min 6)
 - UI: Minha conta — current / new / confirm with Mostrar toggles
+
+### Signed play URLs (member)
+- `GET /member/videos` returns `playUrl` + `expiresAt` only (no permanent `cloudinaryUrl` / public_id to the client)
+- TTL **2 hours**; `GET /member/video-url?id=` refreshes one URL
+- With secret `CLOUDINARY_AUTH_TOKEN_KEY` (hex from Cloudinary Console → Settings → Security → Auth token): appends `__cld_token__`
+- Without that secret, list is still session-gated; set the key + enable token validation in Cloudinary for CDN enforcement
+- Staff still upload once; signing is Worker-side only
 
 ### Academy upload (staff)
 - Admin → **Academy** → **+ Vídeo** → **Carregar vídeo** (unsigned preset `forever_unsigned` → `/video/upload`, folder `wakanda-training/academy`)

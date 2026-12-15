@@ -130,12 +130,15 @@
           ? v.descriptionEn
           : v.description || v.descriptionEn || '';
       const date = v.publishedAt ? fmtDate(v.publishedAt) : '';
-      const url = v.cloudinaryUrl || '';
+      // playUrl is Worker-signed (expiring); cloudinaryUrl only as legacy fallback during deploy
+      const url = v.playUrl || v.cloudinaryUrl || '';
       const poster = (v.thumbnailUrl || '').replace(/"/g, '');
+      const vidId = (v.id || '').replace(/"/g, '');
       let body = '';
-      if (url && isCloudinaryVideo(url)) {
+      if (url && (isCloudinaryVideo(url) || /\.mp4|\.webm|\/video\//i.test(url))) {
         body =
-          '<video controls playsinline preload="metadata"' +
+          '<video controls controlsList="nodownload noplaybackrate" disablePictureInPicture playsinline preload="metadata"' +
+          (vidId ? ' data-video-id="' + vidId + '"' : '') +
           (poster ? ' poster="' + poster + '"' : '') +
           ' src="' +
           url.replace(/"/g, '') +
@@ -160,7 +163,7 @@
     wireSinglePlayback(root);
   }
 
-  /** Only one video plays at a time */
+  /** Only one video plays at a time; discourage casual download via context menu */
   function wireSinglePlayback(root) {
     if (!root) return;
     root.querySelectorAll('video').forEach((video) => {
@@ -168,6 +171,21 @@
         root.querySelectorAll('video').forEach((other) => {
           if (other !== video && !other.paused) other.pause();
         });
+      });
+      video.addEventListener('contextmenu', (e) => e.preventDefault());
+      // If signed URL expired mid-session, try one refresh
+      video.addEventListener('error', async () => {
+        const id = video.getAttribute('data-video-id');
+        if (!id || video.dataset.refreshTried === '1') return;
+        video.dataset.refreshTried = '1';
+        try {
+          const data = await apiGet('/member/video-url?id=' + encodeURIComponent(id));
+          const next = data.video && data.video.playUrl;
+          if (next) {
+            video.src = next;
+            video.load();
+          }
+        } catch (_) {}
       });
     });
   }

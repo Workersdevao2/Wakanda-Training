@@ -18,12 +18,16 @@
  * GET  /member/videos        — Bearer token → published academy videos
  * POST /member/logout        — Bearer token → revoke session
  * POST /member/change-password — Bearer + currentPassword + newPassword
+ * GET  /member/video-url?id=   — Bearer → refresh one signed play URL
  * GET  /health
  *
- * Secrets: ADMIN_PASSWORD, CLOUDINARY_*
+ * Secrets: ADMIN_PASSWORD, CLOUDINARY_*, optional CLOUDINARY_AUTH_TOKEN_KEY (hex) for expiring delivery tokens
  * D1 binding: DB (wakanda-db) — clients, trainings, submissions, sos_*, catalog_cache,
  *            academy_videos, member_sessions
  */
+
+/** Member play URL lifetime (seconds) */
+const MEMBER_PLAY_URL_TTL_SEC = 2 * 60 * 60;
 
 const CORS_HEADERS = {
   'Access-Control-Allow-Origin': '*',
@@ -117,6 +121,9 @@ export default {
       }
       if (request.method === 'GET' && path === '/member/videos') {
         return handleMemberVideos(request, env);
+      }
+      if (request.method === 'GET' && path === '/member/video-url') {
+        return handleMemberVideoUrl(request, env);
       }
       if (request.method === 'POST' && path === '/member/logout') {
         return handleMemberLogout(request, env);
@@ -1623,7 +1630,31 @@ async function handleMemberVideos(request, env) {
   const row = await d1SessionClient(env, token);
   if (!row) return json({ error: 'Sessão inválida ou expirada.' }, 401);
   const videos = await d1ListAcademyVideos(env, { includeDeleted: false, publishedOnly: true });
-  return json({ ok: true, videos });
+  const signed = [];
+  for (const v of videos) {
+    signed.push(await toMemberVideoPayload(env, v));
+  }
+  return json({
+    ok: true,
+    videos: signed,
+    playUrlTtlSec: MEMBER_PLAY_URL_TTL_SEC,
+    signedDelivery: Boolean(env.CLOUDINARY_AUTH_TOKEN_KEY)
+  });
+}
+
+async function handleMemberVideoUrl(request, env) {
+  if (!env.DB) return json({ error: 'D1 not configured' }, 503);
+  const token = bearerToken(request);
+  const row = await d1SessionClient(env, token);
+  if (!row) return json({ error: 'Sessão inválida ou expirada.' }, 401);
+  const url = new URL(request.url);
+  const id = (url.searchParams.get('id') || '').trim();
+  if (!id) return json({ error: 'id obrigatório' }, 400);
+  const videos = await d1ListAcademyVideos(env, { includeDeleted: false, publishedOnly: true });
+  const v = videos.find((x) => x.id === id);
+  if (!v) return json({ error: 'Vídeo não encontrado' }, 404);
+  const payload = await toMemberVideoPayload(env, v);
+  return json({ ok: true, video: payload, playUrlTtlSec: MEMBER_PLAY_URL_TTL_SEC });
 }
 
 async function handleMemberLogout(request, env) {
@@ -1670,6 +1701,126 @@ async function handleMemberChangePassword(request, env) {
     `UPDATE clients SET password_hash = ?, updated_at = ? WHERE id = ?`
   ).bind(password_hash, now, row.id).run();
   return json({ ok: true });
+}
+
+/* ---------- Signed Cloudinary play URLs (member) ---------- */
+
+function extractCloudinaryPublicId(urlOrId) {
+  if (!urlOrId) return '';
+  const s = String(urlOrId).trim();
+  if (!s) return '';
+  if (s.indexOf('://') === -1 && s.indexOf('/') >= 0) return s.replace(/\.[a-z0-9]+$/i, '');
+  if (s.indexOf('://') === -1) return s;
+  // https://res.cloudinary.com/<cloud>/video/upload/v123/folder/id.mp4
+  const m = s.match(/\/(?:video|image|raw)\/(?:upload|authenticated)\/(?:v\d+\/)?(.+?)(?:\.[a-z0-9]+)?(?:\?|$)/i);
+  if (m && m[1]) return m[1].replace(/\.[a-z0-9]+$/i, '');
+  return '';
+}
+
+function hexToBytes(hex) {
+  const clean = String(hex || '').replace(/\s+/g, '');
+  if (!clean || clean.length % 2 !== 0 || /[^0-9a-fA-F]/.test(clean)) return null;
+  const out = new Uint8Array(clean.length / 2);
+  for (let i = 0; i < out.length; i++) out[i] = parseInt(clean.substr(i * 2, 2), 16);
+  return out;
+}
+
+function bufferToHex(buf) {
+  return Array.from(new Uint8Array(buf))
+    .map((b) => b.toString(16).padStart(2, '0'))
+    .join('');
+}
+
+/** Cloudinary URL auth token (exp + acl). Key must be hex from Console → Security. */
+async function cloudinaryAuthToken(hexKey, opts) {
+  const keyBytes = hexToBytes(hexKey);
+  if (!keyBytes) throw new Error('CLOUDINARY_AUTH_TOKEN_KEY must be a hex string from Cloudinary Security');
+  const now = Math.floor(Date.now() / 1000);
+  const exp = opts.exp || now + (opts.ttlSec || MEMBER_PLAY_URL_TTL_SEC);
+  const acl = opts.acl;
+  if (!acl) throw new Error('acl required');
+  // Field order is part of the signed payload: st, exp, acl (Cloudinary AuthToken)
+  const toSign = ['st=' + now, 'exp=' + exp, 'acl=' + cloudinaryAclEscape(acl)].join('~');
+  const cryptoKey = await crypto.subtle.importKey(
+    'raw',
+    keyBytes,
+    { name: 'HMAC', hash: 'SHA-256' },
+    false,
+    ['sign']
+  );
+  const sig = await crypto.subtle.sign('HMAC', cryptoKey, new TextEncoder().encode(toSign));
+  const hmac = bufferToHex(sig);
+  const full = toSign + '~hmac=' + hmac;
+  return {
+    token: full,
+    exp,
+    query: '__cld_token__=' + full
+  };
+}
+
+function cloudinaryAclEscape(acl) {
+  // Mirror Cloudinary SDK escape_to_lower: encodeURIComponent then lowercase hex escapes
+  return encodeURIComponent(acl).replace(/%[0-9A-F]{2}/g, (m) => m.toLowerCase());
+}
+
+/**
+ * Build a time-limited play URL for members.
+ * - Never exposes stored permanent URL in the member API payload (see toMemberVideoPayload).
+ * - With CLOUDINARY_AUTH_TOKEN_KEY: appends __cld_token__ (exp ~2h). Enforce in Cloudinary Security.
+ * - Without key: still rebuilds URL from public_id only (session still required to get the list).
+ */
+async function buildMemberPlayUrl(env, video) {
+  const cloud = env.CLOUDINARY_CLOUD_NAME || 'qcyzyqdm';
+  const publicId =
+    extractCloudinaryPublicId(video.cloudinaryPublicId) ||
+    extractCloudinaryPublicId(video.cloudinaryUrl);
+  const ttl = MEMBER_PLAY_URL_TTL_SEC;
+  const expiresAt = new Date(Date.now() + ttl * 1000).toISOString();
+
+  let baseUrl = '';
+  if (publicId) {
+    baseUrl = `https://res.cloudinary.com/${cloud}/video/upload/${publicId}`;
+  } else if (video.cloudinaryUrl) {
+    baseUrl = String(video.cloudinaryUrl).split('?')[0];
+  } else {
+    return { playUrl: null, expiresAt: null, signed: false };
+  }
+
+  const authKey = (env.CLOUDINARY_AUTH_TOKEN_KEY || '').trim();
+  if (authKey && publicId) {
+    try {
+      const acl = '/video/upload/' + publicId + '*';
+      const tok = await cloudinaryAuthToken(authKey, { ttlSec: ttl, acl });
+      const sep = baseUrl.indexOf('?') >= 0 ? '&' : '?';
+      return {
+        playUrl: baseUrl + sep + tok.query,
+        expiresAt: new Date(tok.exp * 1000).toISOString(),
+        signed: true
+      };
+    } catch (e) {
+      console.error('auth token failed', e && e.message);
+    }
+  }
+
+  return { playUrl: baseUrl, expiresAt, signed: false };
+}
+
+/** Safe member-facing video object (no permanent Cloudinary URL / public_id). */
+async function toMemberVideoPayload(env, v) {
+  const play = await buildMemberPlayUrl(env, v);
+  return {
+    id: v.id,
+    title: v.title,
+    titleEn: v.titleEn || null,
+    description: v.description || null,
+    descriptionEn: v.descriptionEn || null,
+    thumbnailUrl: v.thumbnailUrl || null,
+    sortOrder: v.sortOrder != null ? v.sortOrder : 0,
+    publishedAt: v.publishedAt || null,
+    playUrl: play.playUrl,
+    expiresAt: play.expiresAt,
+    signed: play.signed
+  };
 }
 
 /* ---------- Academy videos D1 ---------- */
