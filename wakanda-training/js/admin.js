@@ -941,6 +941,62 @@
     }
   }
 
+  /** Academy video upload — same unsigned preset, resource_type video, folder academy */
+  const ACADEMY_VIDEO_MAX_BYTES = 100 * 1024 * 1024; // ~100 MB soft limit
+
+  /** @returns {Promise<{url, publicId, resourceType, thumbnailUrl?}|null>} */
+  async function uploadVideoToCloudinary(file) {
+    if (!CLOUD_NAME || !UPLOAD_PRESET) {
+      toast('Configura CLOUD_NAME e UPLOAD_PRESET no admin.js', 'error');
+      return null;
+    }
+    const isVideo =
+      (file.type && file.type.startsWith('video/')) ||
+      /\.(mp4|webm|mov|m4v)$/i.test(file.name || '');
+    if (!isVideo) {
+      toast('Ficheiro não é vídeo (MP4 / WebM / MOV)', 'error');
+      return null;
+    }
+    if (file.size > ACADEMY_VIDEO_MAX_BYTES) {
+      toast('Vídeo demasiado grande (máx. ~100 MB). Comprime ou usa o URL manual.', 'error');
+      return null;
+    }
+
+    const fd = new FormData();
+    fd.append('file', file);
+    fd.append('upload_preset', UPLOAD_PRESET);
+    fd.append('folder', CLOUD_FOLDER + '/academy');
+
+    toast('A carregar vídeo… (pode demorar)');
+    try {
+      const res = await fetch(
+        `https://api.cloudinary.com/v1_1/${CLOUD_NAME}/video/upload`,
+        { method: 'POST', body: fd }
+      );
+      const data = await res.json();
+      if (!res.ok) {
+        const msg = data.error?.message || 'Falha no upload do vídeo';
+        toast(msg, 'error');
+        return null;
+      }
+      const url = data.secure_url || data.url;
+      if (!url) {
+        toast('Upload sem URL', 'error');
+        return null;
+      }
+      return {
+        url,
+        publicId: data.public_id || '',
+        resourceType: data.resource_type || 'video',
+        duration: data.duration,
+        bytes: data.bytes
+      };
+    } catch (e) {
+      toast('Erro de rede no upload do vídeo', 'error');
+      return null;
+    }
+  }
+
   async function onMediaFiles(files) {
     let added = 0;
     for (const file of files) {
@@ -3465,6 +3521,13 @@
       if (f) f.style.display = 'none';
     });
     $('#btn-academy-save')?.addEventListener('click', saveAcademyVideo);
+    $('#btn-academy-upload')?.addEventListener('click', () => $('#academy-video-file')?.click());
+    $('#academy-video-file')?.addEventListener('change', onAcademyVideoFile);
+    $('#btn-academy-thumb')?.addEventListener('click', () => $('#academy-thumb-file')?.click());
+    $('#academy-thumb-file')?.addEventListener('change', onAcademyThumbFile);
+    $('#academy-thumb-url')?.addEventListener('input', () => {
+      setAcademyThumbPreview(($('#academy-thumb-url')?.value || '').trim());
+    });
     $$('.admin-nav-item[data-panel="academy"]').forEach((tab) => {
       tab.addEventListener('click', () => setTimeout(loadAcademyVideos, 40));
     });
@@ -3480,6 +3543,47 @@
       .replace(/"/g, '&quot;');
   }
 
+  function setAcademyThumbPreview(url) {
+    const wrap = $('#academy-thumb-preview');
+    const img = wrap && wrap.querySelector('img');
+    if (!wrap || !img) return;
+    if (url) {
+      img.src = url;
+      wrap.style.display = 'block';
+    } else {
+      img.removeAttribute('src');
+      wrap.style.display = 'none';
+    }
+  }
+
+  async function onAcademyVideoFile(ev) {
+    const file = ev.target && ev.target.files && ev.target.files[0];
+    ev.target.value = '';
+    if (!file) return;
+    const status = $('#academy-upload-status');
+    if (status) status.textContent = 'A carregar…';
+    const result = await uploadVideoToCloudinary(file);
+    if (!result) {
+      if (status) status.textContent = '';
+      return;
+    }
+    if ($('#academy-url')) $('#academy-url').value = result.url;
+    if ($('#academy-public-id')) $('#academy-public-id').value = result.publicId || '';
+    if (status) status.textContent = 'Vídeo carregado';
+    toast('Vídeo carregado');
+  }
+
+  async function onAcademyThumbFile(ev) {
+    const file = ev.target && ev.target.files && ev.target.files[0];
+    ev.target.value = '';
+    if (!file) return;
+    const result = await uploadToCloudinary(file);
+    if (!result) return;
+    if ($('#academy-thumb-url')) $('#academy-thumb-url').value = result.url;
+    setAcademyThumbPreview(result.url);
+    toast('Thumbnail carregada');
+  }
+
   async function loadAcademyVideos() {
     const list = $('#academy-list');
     if (!list) return;
@@ -3488,18 +3592,24 @@
       const res = await adminData('list_academy_videos', {});
       const videos = res.videos || [];
       if (!videos.length) {
-        list.innerHTML = '<p class="text-muted">Nenhum vídeo. Carrega no Cloudinary e adiciona com + Vídeo.</p>';
+        list.innerHTML = '<p class="text-muted">Nenhum vídeo. Usa + Vídeo para carregar e publicar.</p>';
         return;
       }
       list.innerHTML = videos
         .map((v) => {
           const date = (v.publishedAt || '').slice(0, 10);
+          const desc = (v.description || '').trim();
+          const descShort =
+            desc.length > 80 ? academyEscape(desc.slice(0, 80)) + '…' : academyEscape(desc);
           return (
             '<div class="client-card" style="display:flex;justify-content:space-between;gap:1rem;align-items:flex-start;">' +
             '<div><strong>' +
             academyEscape(v.title || '') +
             '</strong>' +
             (v.titleEn ? ' <span class="text-muted">/ ' + academyEscape(v.titleEn) + '</span>' : '') +
+            (descShort
+              ? '<div class="text-muted" style="font-size:0.8rem;margin-top:0.2rem;">' + descShort + '</div>'
+              : '') +
             '<div class="text-muted" style="font-size:0.8rem;margin-top:0.25rem;">ordem ' +
             (v.sortOrder ?? 0) +
             (date ? ' · ' + date : '') +
@@ -3549,8 +3659,14 @@
     $('#academy-id').value = v ? v.id : '';
     $('#academy-title').value = v ? v.title || '' : '';
     $('#academy-title-en').value = v ? v.titleEn || '' : '';
+    if ($('#academy-desc')) $('#academy-desc').value = v ? v.description || '' : '';
+    if ($('#academy-desc-en')) $('#academy-desc-en').value = v ? v.descriptionEn || '' : '';
     $('#academy-url').value = v ? v.cloudinaryUrl || '' : '';
     $('#academy-public-id').value = v ? v.cloudinaryPublicId || '' : '';
+    if ($('#academy-thumb-url')) $('#academy-thumb-url').value = v ? v.thumbnailUrl || '' : '';
+    setAcademyThumbPreview(v && v.thumbnailUrl ? v.thumbnailUrl : '');
+    const status = $('#academy-upload-status');
+    if (status) status.textContent = '';
     $('#academy-sort').value = v && v.sortOrder != null ? v.sortOrder : 0;
     $('#academy-published').value =
       v && v.publishedAt ? String(v.publishedAt).slice(0, 10) : new Date().toISOString().slice(0, 10);
@@ -3561,15 +3677,18 @@
     const title = ($('#academy-title')?.value || '').trim();
     const url = ($('#academy-url')?.value || '').trim();
     if (!title || !url) {
-      toast('Título e URL são obrigatórios', 'error');
+      toast('Título e URL (ou upload) são obrigatórios', 'error');
       return;
     }
     const payload = {
       id: $('#academy-id').value || undefined,
       title,
       titleEn: ($('#academy-title-en')?.value || '').trim() || null,
+      description: ($('#academy-desc')?.value || '').trim() || null,
+      descriptionEn: ($('#academy-desc-en')?.value || '').trim() || null,
       cloudinaryUrl: url,
       cloudinaryPublicId: ($('#academy-public-id')?.value || '').trim() || null,
+      thumbnailUrl: ($('#academy-thumb-url')?.value || '').trim() || null,
       sortOrder: Number($('#academy-sort')?.value || 0),
       publishedAt: $('#academy-published')?.value || null
     };

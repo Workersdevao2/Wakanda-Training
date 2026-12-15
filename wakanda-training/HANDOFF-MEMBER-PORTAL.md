@@ -31,6 +31,12 @@
 - Lives calendar / push
 - Signed Cloudinary delivery (v1 uses public Cloudinary video URLs; list is gated)
 
+### Academy upload (staff)
+- Admin → **Academy** → **+ Vídeo** → **Carregar vídeo** (unsigned preset `forever_unsigned` → `/video/upload`, folder `wakanda-training/academy`)
+- Optional member-visible **Descrição PT/EN**; optional **thumbnail** (manual image upload or URL)
+- URL field remains as fallback if upload fails or staff pastes an existing Cloudinary URL
+- Soft max ~100 MB; Cloudinary preset must allow **Video**
+
 ---
 
 ## Architecture (existing foundation)

@@ -412,6 +412,15 @@
   white-space: nowrap;
 }
 
+.video-item .video-desc {
+  margin: 0;
+  padding: 0 1.1rem 0.75rem;
+  font-size: 0.9rem;
+  line-height: 1.45;
+  color: var(--text-muted);
+  white-space: pre-wrap;
+}
+
 .video-item .video-body {
   aspect-ratio: 16 / 9;
   background: #000;

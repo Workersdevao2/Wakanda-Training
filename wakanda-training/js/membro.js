@@ -93,6 +93,15 @@
     return /res\.cloudinary\.com\/.+\/video\//.test(url) || /\.(mp4|webm|mov)(\?|$)/i.test(url);
   }
 
+  function memberLang() {
+    try {
+      if (window.WakandaI18n && typeof window.WakandaI18n.getLang === 'function') {
+        return window.WakandaI18n.getLang() === 'en' ? 'en' : 'pt';
+      }
+    } catch (_) {}
+    return document.documentElement.lang === 'en' ? 'en' : 'pt';
+  }
+
   function renderVideos(videos) {
     const root = $('#video-list');
     root.innerHTML = '';
@@ -103,26 +112,41 @@
         '</div>';
       return;
     }
+    const lang = memberLang();
     videos.forEach((v) => {
       const item = document.createElement('article');
       item.className = 'video-item';
-      const title = v.title || 'Treino';
+      const title =
+        lang === 'en' && v.titleEn ? v.titleEn : v.title || v.titleEn || 'Treino';
+      const desc =
+        lang === 'en' && v.descriptionEn
+          ? v.descriptionEn
+          : v.description || v.descriptionEn || '';
       const date = v.publishedAt ? fmtDate(v.publishedAt) : '';
       const url = v.cloudinaryUrl || '';
+      const poster = (v.thumbnailUrl || '').replace(/"/g, '');
       let body = '';
       if (url && isCloudinaryVideo(url)) {
-        body = '<video controls playsinline preload="metadata" src="' + url.replace(/"/g, '') + '"></video>';
+        body =
+          '<video controls playsinline preload="metadata"' +
+          (poster ? ' poster="' + poster + '"' : '') +
+          ' src="' +
+          url.replace(/"/g, '') +
+          '"></video>';
       } else if (url) {
-        // Generic embed / link fallback
         body =
           '<div style="padding:1rem;"><a href="' +
           url.replace(/"/g, '') +
           '" target="_blank" rel="noopener" style="color:var(--gold);">Abrir vídeo</a></div>';
       }
       item.innerHTML =
-        '<div class="video-head"><h3></h3><time></time></div><div class="video-body"></div>';
+        '<div class="video-head"><h3></h3><time></time></div>' +
+        (desc ? '<p class="video-desc"></p>' : '') +
+        '<div class="video-body"></div>';
       item.querySelector('h3').textContent = title;
       item.querySelector('time').textContent = date;
+      const descEl = item.querySelector('.video-desc');
+      if (descEl) descEl.textContent = desc;
       item.querySelector('.video-body').innerHTML = body;
       root.appendChild(item);
     });
