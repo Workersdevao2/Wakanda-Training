@@ -18,6 +18,7 @@
     'nav.shop': { pt: 'Loja', en: 'Shop' },
     'nav.results': { pt: 'Resultados', en: 'Results' },
     'nav.enroll': { pt: 'Inscrição', en: 'Join' },
+    'nav.member': { pt: 'Área do membro', en: 'Member area' },
     'nav.contact': { pt: 'Contacto', en: 'Contact' },
     'announce.text': {
       pt: 'SOS WAKANDA · <em>Incêndio</em> · Ajuda a reerguer o ginásio',
